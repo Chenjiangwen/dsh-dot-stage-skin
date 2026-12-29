@@ -336,8 +336,13 @@
     eye(S, P, [X(0.23), 3.4, HUMP_R(0.23) * 0.79], 0.9);
   }
 
+  // DSH 官方 “破浪鲸” 的 137 帧无损点阵图集（MIT，见 assets/breach-atlas.LICENSE.txt）。
+  // 构建时内嵌为 data URL；G 通道是每个点阵格的墨量。
+  const BREACH_ATLAS = { url: '__BREACH_ATLAS_DATA_URL__', columns: 12, frames: 137 };
+
   const ACTS = {
     whale: [
+      { name: '经典跃身', kind: 'atlas', duration: 5700 },
       { name: '喷水扬尾', duration: 9200, draw(ctx, t, S) {
         const L = 26; // 水面抬高一些，给尾叶留出下潜的空间
         ctx.translate(0, -16);

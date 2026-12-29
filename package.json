@@ -9,7 +9,7 @@
     "./client": "./lib/client.js",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "cordis.patch.yml", "lib", "icon.svg", "README.md"],
+  "files": ["index.js", "cordis.patch.yml", "lib", "assets", "icon.svg", "README.md"],
   "scripts": {
     "build": "node src/build.mjs",
     "check": "node --check lib/client.js"
