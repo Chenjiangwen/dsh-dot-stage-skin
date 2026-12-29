@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="声波鱼">
+  <defs><linearGradient id="dot-stage-wave-fish" x1="0.46" y1="0" x2="35.54" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2f7bff"/><stop offset="1" stop-color="#14c8b2"/></linearGradient></defs>
+  <rect x="0.46" y="9.42" width="1.8" height="4.84" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="0.46" y="15.84" width="1.8" height="3.52" rx="0.9" fill="#8a8a8a"/>
+  <rect x="3.02" y="7.66" width="1.8" height="7.92" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="3.02" y="17.16" width="1.8" height="6.16" rx="0.9" fill="#8a8a8a"/>
+  <rect x="5.58" y="5.9" width="1.8" height="12.32" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="5.58" y="19.8" width="1.8" height="7.92" rx="0.9" fill="#8a8a8a"/>
+  <rect x="8.14" y="5.46" width="1.8" height="14.08" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="8.14" y="21.12" width="1.8" height="8.36" rx="0.9" fill="#8a8a8a"/>
+  <rect x="10.7" y="5.9" width="1.8" height="13.64" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="10.7" y="21.12" width="1.8" height="7.92" rx="0.9" fill="#8a8a8a"/>
+  <rect x="13.26" y="6.78" width="1.8" height="16.28" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="13.26" y="24.64" width="1.8" height="3.52" rx="0.9" fill="#8a8a8a"/>
+  <rect x="15.82" y="8.1" width="1.8" height="15.84" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="18.38" y="10.74" width="1.8" height="18.48" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="20.94" y="13.38" width="1.8" height="16.72" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="23.5" y="15.14" width="1.8" height="15.4" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="26.06" y="8.1" width="1.8" height="3.08" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="26.06" y="16.02" width="1.8" height="9.24" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="28.62" y="8.98" width="1.8" height="12.32" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="31.18" y="9.86" width="1.8" height="4.84" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+  <rect x="33.74" y="9.86" width="1.8" height="2.2" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
+</svg>

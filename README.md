@@ -1,0 +1,42 @@
+# dsh-dot-stage-skin
+
+为 DeepSeek Harness Web GUI 提供的全窗口「点阵纸 × 海洋」皮肤插件。
+
+## 功能
+
+- 点阵纸墨主题：黑、白、羊皮卷、墨色，界面 token 跟皮肤一起切换。
+- 点阵 / 半调舞台动画：鲸鱼等海洋生物在纸面上巡游、换场，可调纸面、效果、速度、透明度、密度等参数。
+- 右下角悬浮声波鱼入口：14 根圆角竖条的声波鱼会自动摆动；按住可拖动，位置保存在当前浏览器；单击打开皮肤设置面板。
+- 插件图标与悬浮入口共用同一套声波鱼几何，图标是透明底的静态 SVG。
+
+## 安装
+
+要求 DSH `>=0.3.0-rc.5`。
+
+1. 克隆本仓库到本地：
+
+   ```bash
+   git clone https://github.com/Chenjiangwen/dsh-dot-stage-skin.git
+   ```
+
+2. 打开 DSH Web GUI 的「插件」页面，在「添加插件」里选择本地目录安装，目录选 clone 下来的 `dsh-dot-stage-skin`。
+3. 确认启用 `@local/dsh-dot-stage-skin`，重新加载页面后生效。
+
+## 开发
+
+没有额外依赖，使用 Node.js 直接构建：
+
+```bash
+node src/build.mjs      # 重新生成 lib/client.js 与 icon.svg
+npm run check           # node --check lib/client.js
+```
+
+`lib/client.js` 和 `icon.svg` 是构建产物。修改 `src/` 或 `engine/` 后请运行 `node src/build.mjs`，不要直接编辑 `lib/client.js`。
+
+## 目录
+
+- `engine/`：点阵与海洋舞台的渲染核心。
+- `src/`：主题、DSH 客户端外壳、声波鱼几何和构建脚本。
+- `lib/client.js`：打包好的浏览器模块。
+- `icon.svg`：36×36 插件图标。
+
