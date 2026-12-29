@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="声波鱼">
-  <defs><linearGradient id="dot-stage-wave-fish" x1="0.46" y1="0" x2="35.54" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2f7bff"/><stop offset="1" stop-color="#14c8b2"/></linearGradient></defs>
+  <defs><linearGradient id="dot-stage-wave-fish" x1="0.46" y1="0" x2="35.54" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#aeb6be"/><stop offset="1" stop-color="#4c535a"/></linearGradient></defs>
   <rect x="0.46" y="9.42" width="1.8" height="4.84" rx="0.9" fill="url(#dot-stage-wave-fish)"/>
   <rect x="0.46" y="15.84" width="1.8" height="3.52" rx="0.9" fill="#8a8a8a"/>
   <rect x="3.02" y="7.66" width="1.8" height="7.92" rx="0.9" fill="url(#dot-stage-wave-fish)"/>

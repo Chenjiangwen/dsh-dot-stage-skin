@@ -13,7 +13,7 @@ export const WAVE_FISH = {
   yScale: 0.88,
   greyGap: 1.8,
   grey: '#8a8a8a',
-  colors: ['#2f7bff', '#14c8b2'],
+  colors: ['#aeb6be', '#4c535a'],
   // 原稿 13 列的坐标（fish-voice/src/client.jsx 的 FISH_COLUMNS），鱼头前补第 14 列。
   columns: [
     [5.5, 4.5, 4], // 新补的鱼头：一根短主条 + 一小段灰倒影
