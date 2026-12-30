@@ -16,7 +16,7 @@ const DS_SLIDERS = [
   ['size', '点线粗细', 0.5, 1.8, 0.05, (v) => v.toFixed(2)],
   ['gamma', '反差', 0.5, 2.2, 0.05, (v) => v.toFixed(2)],
   ['angle', '网角', 0, 90, 1, (v) => Math.round(v) + '°'],
-  ['zoom', '放大', 1, 1.6, 0.05, (v) => v.toFixed(2) + '×'],
+  ['zoom', '大小', 0.7, 1.6, 0.05, (v) => v.toFixed(2) + '×'],
   ['offset', '上下', -25, 25, 1, (v) => String(Math.round(v))],
 ];
 const DS_INKS = [['theme', '随纸'], ['indigo', '靛蓝'], ['vermilion', '朱砂'], ['pine', '松绿'], ['amber', '琥珀'], ['random', '随机']];
@@ -32,7 +32,7 @@ function dsLoadParams() {
   } catch (e) {}
   if (!PAPERS[p.paper]) p.paper = DS_DEFAULTS.paper;
   if (!PACK.acts[p.creature] && p.creature !== 'random') p.creature = DS_DEFAULTS.creature;
-  p.zoom = Math.min(1.6, Math.max(1, Number(p.zoom) || DS_DEFAULTS.zoom));
+  p.zoom = Math.min(1.6, Math.max(0.7, Number(p.zoom) || DS_DEFAULTS.zoom));
   p.intervalMin = Math.min(120, Math.max(6, Math.round(Number(p.intervalMin) || DS_DEFAULTS.intervalMin)));
   p.intervalMax = Math.min(120, Math.max(p.intervalMin, Math.round(Number(p.intervalMax) || DS_DEFAULTS.intervalMax)));
   return p;
@@ -52,9 +52,10 @@ function dsButton(text, cls) {
 
 // 舞台按视口比例 cover 铺满，不再为了保留整张 16:9 画布而留白。
 // 比 16:9 更宽的屏幕优先把海平线贴住底边；更窄的屏幕裁两侧。
+// 大小（zoom）小于 1 时舞台围绕中心缩小，四周露出纸面；大于 1 时继续放大裁切。
 function dsStageFrame(width, height, zoom, offset) {
   const fit = Math.max(width / GRID.width, height / GRID.height);
-  const z = Math.max(1, Number(zoom) || 1);
+  const z = Math.min(1.6, Math.max(0.7, Number(zoom) || 1));
   const w = GRID.width * fit * z;
   const h = GRID.height * fit * z;
   const baseTop = Math.min(0, height - SEA * fit);
@@ -150,54 +151,13 @@ function dsCreatePlayer(canvas, params, onChange, getInk) {
   const inkBuffer = new Uint8ClampedArray(GRID.width * GRID.height * 4);
   const sharedScene = scene();
   const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const atlasCanvas = document.createElement('canvas');
   let width = 0, height = 0, dpr = 1;
   let show = null, progress = 0, playing = false, paused = false, effect = 'dots', raf = 0, lastTime = 0, lastDraw = 0;
-  let atlasPixels = null, atlasFailed = false;
-
-  function loadAtlas() {
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
-      try {
-        atlasCanvas.width = GRID.width * BREACH_ATLAS.columns;
-        atlasCanvas.height = GRID.height * Math.ceil(BREACH_ATLAS.frames / BREACH_ATLAS.columns);
-        const atlasCtx = atlasCanvas.getContext('2d', { willReadFrequently: true });
-        atlasCtx.drawImage(image, 0, 0);
-        atlasPixels = atlasCtx.getImageData(0, 0, atlasCanvas.width, atlasCanvas.height).data;
-        paint();
-      } catch (err) {
-        atlasFailed = true;
-        console.warn('[dot-stage] 官方鲸鱼图集解码失败', err);
-      }
-    };
-    image.onerror = () => {
-      atlasFailed = true;
-      console.warn('[dot-stage] 官方鲸鱼图集加载失败');
-    };
-    image.src = BREACH_ATLAS.url;
-  }
 
   function frameInk(current, t) {
     const acts = PACK.acts[current.id] || PACK.acts[Object.keys(PACK.acts)[0]];
     const act = acts[current.act];
     const out = inkBuffer;
-    if (act.kind === 'atlas') {
-      if (!atlasPixels) return null;
-      const frame = Math.min(BREACH_ATLAS.frames - 1, Math.floor(clamp(t, 0, 1) * BREACH_ATLAS.frames));
-      const frameX = frame % BREACH_ATLAS.columns;
-      const frameY = Math.floor(frame / BREACH_ATLAS.columns);
-      const atlasWidth = GRID.width * BREACH_ATLAS.columns;
-      for (let y = 0; y < GRID.height; y++) {
-        const srcRow = ((frameY * GRID.height + y) * atlasWidth + frameX * GRID.width) * 4;
-        const dstRow = y * GRID.width * 4;
-        for (let x = 0; x < GRID.width; x++) {
-          const sx = current.mirror ? GRID.width - 1 - x : x;
-          out[dstRow + x * 4 + 1] = atlasPixels[srcRow + sx * 4 + 1];
-        }
-      }
-      return out;
-    }
     maskCtx.save();
     maskCtx.fillStyle = '#000';
     maskCtx.fillRect(0, 0, GRID.width, GRID.height);
@@ -249,27 +209,6 @@ function dsCreatePlayer(canvas, params, onChange, getInk) {
     lastTime = now;
     const acts = PACK.acts[show.id] || PACK.acts[Object.keys(PACK.acts)[0]];
     const act = acts[show.act];
-    if (act.kind === 'atlas' && !atlasPixels) {
-      if (atlasFailed) {
-        const fallback = acts.findIndex((candidate) => candidate.kind !== 'atlas');
-        if (fallback < 0) {
-          playing = false;
-          show = null;
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          onChange('end');
-          return;
-        }
-        show = { ...show, act: fallback };
-        progress = 0;
-        onChange('start');
-      } else {
-        paint();
-        lastDraw = now;
-        raf = requestAnimationFrame(tick);
-        return;
-      }
-    }
     const duration = acts[show.act].duration;
     progress += (dt * params.speed) / duration;
     if (progress >= 1) {
@@ -298,7 +237,6 @@ function dsCreatePlayer(canvas, params, onChange, getInk) {
   const ro = new ResizeObserver(() => requestAnimationFrame(resize));
   ro.observe(canvas);
   resize();
-  loadAtlas();
 
   function play(next, fx) {
     show = next;

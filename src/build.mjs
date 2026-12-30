@@ -36,10 +36,7 @@ const engineSource = [
   read('src/theme.js'),
   read('src/overlay.js'),
 ].join('\n');
-const atlasUrl = `data:image/webp;base64,${readFileSync(join(root, 'assets/breach-atlas.webp')).toString('base64')}`;
-if (!engineSource.includes('__BREACH_ATLAS_DATA_URL__')) throw new Error('missing breach atlas placeholder');
-const engine = engineSource.replace('__BREACH_ATLAS_DATA_URL__', () => atlasUrl);
-
+const engine = engineSource;
 const id = '@local/dsh-dot-stage-skin';
 const tail = `
   const React = require('react');

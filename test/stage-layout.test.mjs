@@ -43,12 +43,21 @@ test('ultrawide screens fill the width and keep the waterline at the bottom', ()
   }
 });
 
-test('zooming in keeps the stage covered; below 1x is clamped to cover', () => {
-  for (const zoom of [0.5, 1, 1.2, 1.6]) {
+test('size above 1x keeps the stage covered', () => {
+  for (const zoom of [1, 1.2, 1.6]) {
     const f = frame(1920, 1080, zoom, 0);
     covers(f, 1920, 1080);
   }
   close(frame(1920, 1080, 1.2, 0).w, 2304);
   close(frame(1920, 1080, 1.2, 0).h, 1296);
-  close(frame(1920, 1080, 0.5, 0).w, 1920);
+});
+
+test('size below 1x shrinks the stage around its center instead of clamping', () => {
+  const f = frame(1920, 1080, 0.7, 0);
+  close(f.w, 1344);
+  close(f.h, 756);
+  close(f.left, (1920 - f.w) / 2);
+  close(f.top, (1080 - f.h) / 2);
+  assert.ok(f.top > 0 && f.left > 0);
+  close(frame(1920, 1080, 0.5, 0).w, 1344);
 });

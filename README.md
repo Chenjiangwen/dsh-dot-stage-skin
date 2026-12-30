@@ -7,7 +7,8 @@
 - 点阵纸墨主题：黑、白、羊皮卷、墨色，界面 token 跟皮肤一起切换。白纸使用纯白底 `#ffffff`，不加纸纹和暗角。
 - 点阵 / 半调舞台动画：鲸鱼等海洋生物在纸面上巡游、换场，可调纸面、效果、速度、透明度、密度等参数。
 - 舞台自适应铺满：按窗口比例做 cover 缩放，16:9 正好铺满，3:2 / 16:10 裁两侧，21:9 等超宽屏把海平线贴住底边，不再出现上下或左右留白。
-- 鲸鱼有三种出场舞，都参与随机巡游：`经典跃身`（DSH 官方点阵破浪鲸的 137 帧图集）、`喷水扬尾`、`母子深游`。
+- 「画面」里的「大小」滑杆可缩放舞台，默认 `1.00×`，范围 `0.70×`–`1.60×`：小于 1× 时舞台围绕中心缩小、四周露出纸面，大于 1× 时继续放大裁切。
+- 鲸鱼有三种出场舞，都参与随机巡游：`经典跃身`（程序绘制的座头鲸跃身，宽尾叶）、`喷水扬尾`、`母子深游`。
 - 右下角悬浮声波鱼入口：14 根圆角竖条的声波鱼会自动摆动；按住可拖动，位置保存在当前浏览器；单击打开皮肤设置面板。
 - 插件图标与悬浮入口共用同一套声波鱼几何，图标是透明底的静态 SVG；右下角悬浮入口也只用声波鱼本身，无边框、无底色、无阴影。
 
@@ -39,10 +40,10 @@ npm run check           # node --check lib/client.js
 
 - `engine/`：点阵与海洋舞台的渲染核心。
 - `src/`：主题、DSH 客户端外壳、声波鱼几何和构建脚本。
-- `assets/`：DSH 官方点阵破浪鲸图集 `breach-atlas.webp` 及其 MIT 许可。
+- `assets/`：早期版本用过的 DSH 官方点阵破浪鲸图集 `breach-atlas.webp` 及其 MIT 许可（当前构建不再内嵌）。
 - `lib/client.js`：打包好的浏览器模块。
 - `icon.svg`：36×36 插件图标。
 
 ## 第三方素材
 
-`assets/breach-atlas.webp` 来自 `@deepseek-ai/dsh-client-ui-brand-official`（DeepSeek Harness 官方默认皮肤）的 `src/client/assets/breach-atlas.webp`，用于 `经典跃身`。素材按 MIT License 使用，许可全文见 `assets/breach-atlas.LICENSE.txt`。构建脚本会将它内嵌进 `lib/client.js`。
+`assets/breach-atlas.webp` 来自 `@deepseek-ai/dsh-client-ui-brand-official`（DeepSeek Harness 官方默认皮肤）的 `src/client/assets/breach-atlas.webp`。早期版本的 `经典跃身` 曾使用该图集；现在 `经典跃身` 改由引擎程序绘制，构建不再内嵌图集。图集文件与 MIT 许可全文保留在 `assets/` 以备查。

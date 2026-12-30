@@ -326,23 +326,35 @@
     });
     fin(S, P, [[X(0.6), Y(0.6) - 7.6, 0], [X(0.66), Y(0.66) - 11.5, 0, 'q'], [X(0.71), Y(0.71) - 9, 0], [X(0.73), Y(0.73) - 4.6, 0]], 0.62);
     const row = 0.3 * Math.sin(ph * 0.6);
-    for (const k of [1, -1]) {
-      fin(S, P, [[X(0.27), 7, 8 * k], [X(0.36), 19 + row * 12, 19 * k, 'q'], [X(0.6), 27 + row * 20, 27 * k], [X(0.56), 24 + row * 18, 23 * k], [X(0.52), 22 + row * 14, 20 * k, 'q'], [X(0.37), 8, 9 * k]], k > 0 ? 1.05 : 0.7, k * 3);
-      const e = Y(1), tilt = Math.cos(ph - 2.4) * amp;
-      fin(S, P, [[X(0.95), e, 0], [X(1.03), e + tilt * 0.4, 13 * k, 'q'], [X(1.15), e + tilt - 3, 22 * k], [X(1.11), e + tilt * 0.7, 9 * k], [X(1.07), e + tilt * 0.5, 0]], 0.7);
-    }
+    for (const k of [1, -1]) fin(S, P, [[X(0.27), 7, 8 * k], [X(0.36), 19 + row * 12, 19 * k, 'q'], [X(0.6), 27 + row * 20, 27 * k], [X(0.56), 24 + row * 18, 23 * k], [X(0.52), 22 + row * 14, 20 * k, 'q'], [X(0.37), 8, 9 * k]], k > 0 ? 1.05 : 0.7, k * 3);
+    // 尾叶：一整片宽大的双叶扇面（中央有缺刻），不是两根尖刺
+    const e = Y(1), tilt = Math.cos(ph - 2.4) * amp;
+    fin(S, P, [
+      [X(0.94), e, 0],
+      [X(1.02), e + tilt * 0.15, 10, 'q'], [X(1.08), e + tilt * 0.45, 22],
+      [X(1.14), e + tilt * 0.9, 28],
+      [X(1.20), e + tilt, 22], [X(1.18), e + tilt * 0.8, 12],
+      [X(1.06), e + tilt * 0.4, 0],
+      [X(1.18), e + tilt * 0.8, -12], [X(1.20), e + tilt, -22],
+      [X(1.14), e + tilt * 0.9, -28],
+      [X(1.08), e + tilt * 0.45, -22, 'q'], [X(1.02), e + tilt * 0.15, -10],
+    ], 0.7, 2);
     for (let i = 0; i < 6; i++) { const s = 0.02 + i * 0.028; S.dot(P.at([X(s), -HUMP_R(s) * 0.86, HUMP_R(s) * 0.45]), 0.85 * P.scale, 1, 1.5); }
     curve(S, P, [[X(0.015), 1.5, 2.5], [X(0.12), 3.4, 7.4], [X(0.22), 5.4, 8.8]], 0.8, 0.1);
     eye(S, P, [X(0.23), 3.4, HUMP_R(0.23) * 0.79], 0.9);
   }
 
-  // DSH 官方 “破浪鲸” 的 137 帧无损点阵图集（MIT，见 assets/breach-atlas.LICENSE.txt）。
-  // 构建时内嵌为 data URL；G 通道是每个点阵格的墨量。
-  const BREACH_ATLAS = { url: '__BREACH_ATLAS_DATA_URL__', columns: 12, frames: 137 };
-
   const ACTS = {
     whale: [
-      { name: '经典跃身', kind: 'atlas', duration: 5700 },
+      { name: '经典跃身', duration: 5700, draw(ctx, t, S) {
+        sea(ctx, t);
+        jumper(ctx, S, t, {
+          a: 0.06, b: 0.94, path: leap(28, 150, 52, 26),
+          model: (S2, P, u) => humpback(S2, P, u * 10 + 0.5, 2.4),
+          len: 96, arch: 0.95, scale: 1.04, seed: 21, power: 1.15, yaw: 0.28, roll: -0.06, turn: 0.3,
+          twist: (u) => -0.95 * smooth(0.16, 0.5, u) * (1 - 0.35 * smooth(0.72, 0.95, u)),
+        });
+      } },
       { name: '喷水扬尾', duration: 9200, draw(ctx, t, S) {
         const L = 26; // 水面抬高一些，给尾叶留出下潜的空间
         ctx.translate(0, -16);
@@ -410,16 +422,13 @@
       } },
       { name: '浮窥', duration: 7200, draw(ctx, t, S) {
         sea(ctx, t);
-        const u = win(t, 0.06, 0.82);
-        if (live(u)) {
-          const up = smooth(0, 0.3, u) * (1 - smooth(0.7, 1, u));
-          above(ctx, () => {
-            orca(S, pose({ x: 96, y: SEA + 48 - 70 * up, pitch: -Math.PI / 2 + 0.08 * Math.sin(u * 9), yaw: -0.5 + 1.0 * smooth(0.25, 0.75, u), scale: 1.14 }), u * 8, 1.4);
-            S.flush(ctx);
-          });
-        }
-        splash(ctx, 96, win(t, 0.08, 0.34), { power: 0.95, seed: 14 });
-        splash(ctx, 96, win(t, 0.69, 0.94), { power: 0.85, seed: 15 });
+        // 斜向冲出水面，在空中侧身打一个带倾角的滚转看四周，再沿抛物线斜插入水
+        jumper(ctx, S, t, {
+          a: 0.06, b: 0.86, path: leap(34, 160, 46, 30),
+          model: (S2, P, u) => orca(S2, P, u * 8 + 3, 1.9),
+          len: 76, arch: 0.62, scale: 1.1, seed: 17, power: 1.0, yaw: -0.3, roll: -0.08, turn: 0.42,
+          twist: (u) => 1.25 * smooth(0.24, 0.52, u) * (1 - smooth(0.62, 0.86, u)),
+        });
       } },
       { name: '家族出游', duration: 7800, draw(ctx, t, S) {
         sea(ctx, t);
