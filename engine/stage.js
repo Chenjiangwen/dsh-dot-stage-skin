@@ -2,7 +2,7 @@
 
   /* ═══════════════════════════ 水：水面、水花、水珠、气泡 ═══════════════════════════ */
 
-  const FX = { water: true, bubbles: true };
+  const FX = { water: true, bubbles: true, animalScale: 1 };
 
   function sea(ctx, t, x0 = 0, x1 = 192) {
     if (!FX.water) return;

@@ -59,5 +59,9 @@ test('size below 1x shrinks the stage around its center instead of clamping', ()
   close(f.left, (1920 - f.w) / 2);
   close(f.top, (1080 - f.h) / 2);
   assert.ok(f.top > 0 && f.left > 0);
-  close(frame(1920, 1080, 0.5, 0).w, 1344);
+  const small = frame(1920, 1080, 0.3, 0);
+  close(small.w, 576);
+  close(small.h, 324);
+  close(small.left, (1920 - small.w) / 2);
+  close(frame(1920, 1080, 0.2, 0).w, 576);
 });

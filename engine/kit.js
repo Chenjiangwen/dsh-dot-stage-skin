@@ -22,6 +22,8 @@
 
   // 位姿：先绕身体轴 roll，再在画面内 pitch（正 = 低头），再绕竖轴 yaw（转向观众 / 掉头）
   function pose({ x = 96, y = 54, z = 0, yaw = 0, pitch = 0, roll = 0, scale = 1, flex = null } = {}) {
+    // 动物大小：只放大/缩小生物本身（围绕它自己的锚点），不改变游动轨迹，也不影响海面与水花。
+    scale *= (FX && FX.animalScale) || 1;
     const cr = Math.cos(roll), sr = Math.sin(roll), cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
     const rot = (p) => {
       const y1 = p[1] * cr - p[2] * sr, z1 = p[1] * sr + p[2] * cr;
