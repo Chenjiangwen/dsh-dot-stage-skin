@@ -77,18 +77,37 @@ export function waveFishIconSvg(fish = WAVE_FISH) {
 </svg>\n`;
 }
 
-/** 悬浮开关里的同一只鱼：按列分组，交由 DS_CSS 的 keyframes 自动摆动。 */
-export function waveFishAnimatedSvg(fish = WAVE_FISH) {
+// 尾巴不是整根平移：尾柄和尾鳍分成两层，各自绕鱼身关节旋转。
+// 尾柄带一点上下位移接住身体波，尾鳍再晚 2 列（110ms）启动，形成甩尾的滞后。
+export const WAVE_FISH_TAIL = {
+  tailStart: 10,
+  finStart: 12,
+  tailAngle: 11,
+  finAngle: 14,
+  tailOrigin: [24.8, 19.5],
+  finOrigin: [30, 15.5],
+};
+
+/** 悬浮开关里的同一只鱼：身体逐列起波，尾柄绕关节旋转，尾鳍滞后甩动。 */
+export function waveFishAnimatedSvg(fish = WAVE_FISH, tail = WAVE_FISH_TAIL) {
   const id = 'dsdot-fish-grad';
   const n = fish.columns.length;
   const rects = waveFishRects(fish);
-  const columns = [];
-  for (let i = 0; i < n; i++) {
+  const amp = (i) => {
     const t = i / (n - 1);
-    // 鱼头几乎不动，越靠尾巴摆幅越大；单位是按钮里的 CSS px。
-    const amplitude = (0.18 + 2.9 * Math.pow(t, 1.6)).toFixed(2);
-    const inner = rects.filter((r) => r.column === i).map((r) => rectMarkup(r, id)).join('');
-    columns.push(`<g class="dsdot-fish-col" style="--dsdot-i:${i};--dsdot-amp:${amplitude}">${inner}</g>`);
+    // 鱼头几乎不动，越靠尾部摆幅越大；单位是按钮里的 CSS px。
+    return (0.18 + 2.9 * Math.pow(t, 1.6)).toFixed(2);
+  };
+  const inner = (i) => rects.filter((r) => r.column === i).map((r) => rectMarkup(r, id)).join('');
+  const body = [];
+  for (let i = 0; i < tail.tailStart; i++) {
+    body.push(`<g class="dsdot-fish-col" style="--dsdot-i:${i};--dsdot-amp:${amp(i)}">${inner(i)}</g>`);
   }
-  return `<svg class="dsdot-fish" viewBox="0 0 36 36" aria-hidden="true" focusable="false">${defs(id, fish)}${columns.join('')}</svg>`;
+  const tailSegs = [];
+  for (let i = tail.tailStart; i < tail.finStart; i++) tailSegs.push(`<g class="dsdot-fish-seg">${inner(i)}</g>`);
+  const finSegs = [];
+  for (let i = tail.finStart; i < n; i++) finSegs.push(`<g class="dsdot-fish-seg">${inner(i)}</g>`);
+  const pivot = (p) => `${p[0]}px ${p[1]}px`;
+  const tailGroup = `<g class="dsdot-fish-tail" style="--dsdot-i:${tail.tailStart};--dsdot-amp:${amp(tail.tailStart)};--dsdot-angle:${tail.tailAngle};transform-origin:${pivot(tail.tailOrigin)}">${tailSegs.join('')}<g class="dsdot-fish-fin" style="--dsdot-i:${tail.finStart};--dsdot-angle:${tail.finAngle};transform-origin:${pivot(tail.finOrigin)}">${finSegs.join('')}</g></g>`;
+  return `<svg class="dsdot-fish" viewBox="0 0 36 36" aria-hidden="true" focusable="false">${defs(id, fish)}${body.join('')}${tailGroup}</svg>`;
 }
