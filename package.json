@@ -12,7 +12,8 @@
   "files": ["index.js", "cordis.patch.yml", "lib", "assets", "icon.svg", "README.md"],
   "scripts": {
     "build": "node src/build.mjs",
-    "check": "node --check lib/client.js"
+    "check": "node --check lib/client.js",
+    "test": "node --test test/*.test.mjs"
   },
   "dsh": {
     "engines": { "dsh": ">=0.3.0-rc.5" },
