@@ -4,7 +4,7 @@
 const DS_STORAGE = 'dot-stage-skin:v1';
 const DS_FPS = 24;
 const DS_DEFAULTS = {
-  paper: 'white', ink: '#234a6b', creature: 'whale', act: 'random', effect: 'auto', dir: 'random',
+  paper: 'white', ink: '#234a6b', scene: 'ocean', creature: 'whale', act: 'random', effect: 'auto', dir: 'random',
   speed: 1, opacity: 26, density: 1, size: 1, gamma: 1, angle: 45, zoom: 1, zoomFree: true, animalScale: 1, offset: 0,
   auto: true, intervalMin: 14, intervalMax: 28, water: true, bubbles: true, trail: false,
 };
@@ -55,6 +55,7 @@ function dsLoadParams() {
   if (legacyZoom && p.zoom < 1) p.zoom = 1;
   // 「随纸」已取消：旧数据里的 theme 固化成当前纸的默认墨色，之后换纸也不再跟着变。
   if (p.ink === 'theme') p.ink = (PAPERS[p.paper] || PAPERS.white).defaultInk;
+  if (!['ocean', 'sky', 'weather', 'all', 'bridge'].includes(p.scene)) p.scene = DS_DEFAULTS.scene;
   if (!PACK.acts[p.creature] && p.creature !== 'random') p.creature = DS_DEFAULTS.creature;
   p.zoom = Math.min(1.6, Math.max(0.3, Number(p.zoom) || DS_DEFAULTS.zoom));
   p.animalScale = Math.min(2, Math.max(0.5, Number(p.animalScale) || DS_DEFAULTS.animalScale));
@@ -507,9 +508,21 @@ function dsMount(ctx, host) {
   canvas.style.opacity = String(params.opacity / 100);
   currentInk = chooseInk();
 
+  // 全部轮演：当前停在第几幕、这一幕演了几场
+  let tourLeg = 0, tourShows = 0;
   function pickCreature() {
-    const ids = Object.keys(PACK.acts);
     if (params.creature !== 'random' && PACK.acts[params.creature]) return params.creature;
+    let ids = sceneRoster(params.scene);
+    if (params.scene === 'all') {
+      const leg = TOUR[tourLeg];
+      if (tourShows >= TOUR_SHOWS) {
+        tourShows = 0;
+        tourLeg = (tourLeg + 1) % TOUR.length;
+        if (leg.then) return leg.then;
+      }
+      tourShows++;
+      ids = sceneRoster(TOUR[tourLeg].scene);
+    }
     if (ids.length === 1) return ids[0];
     let id = ids[Math.floor(Math.random() * ids.length)];
     for (let n = 0; n < 6 && id === lastCreature; n++) id = ids[Math.floor(Math.random() * ids.length)];
@@ -524,7 +537,7 @@ function dsMount(ctx, host) {
     else act = (lastAct[id] + 1 + Math.floor(Math.random() * Math.max(1, acts.length - 1))) % acts.length;
     lastAct[id] = act;
     lastCreature = id;
-    const mirror = params.dir === 'left' ? true : params.dir === 'right' ? false : Math.random() < 0.5;
+    const mirror = sceneOf(id) === 'bridge' ? false : params.dir === 'left' ? true : params.dir === 'right' ? false : Math.random() < 0.5;
     return { id, act, mirror };
   }
   function pickEffect() {
@@ -561,7 +574,7 @@ function dsMount(ctx, host) {
 
   const head = dsEl('div', 'dsdot-head');
   const titleWrap = dsEl('div');
-  titleWrap.append(dsEl('div', 'dsdot-kicker', 'DOT MATRIX · OCEAN'), dsEl('h2', 'dsdot-title', '点阵纸'));
+  titleWrap.append(dsEl('div', 'dsdot-kicker', 'DOT MATRIX · STAGE'), dsEl('h2', 'dsdot-title', '点阵纸'));
   const closeBtn = dsButton('×', 'dsdot-x');
   closeBtn.setAttribute('aria-label', '关闭点阵纸设置');
   head.append(titleWrap, closeBtn);
@@ -619,14 +632,40 @@ function dsMount(ctx, host) {
   inkGroup.append(refs.inkHost);
   panel.append(paperGroup, inkGroup);
 
+  // 场景
+  const sceneGroup = dsEl('div', 'dsdot-group');
+  sceneGroup.append(dsEl('div', 'dsdot-label', '场景'));
+  const sceneHost = dsEl('div', 'dsdot-chips');
+  const sceneChips = SCENE_IDS.map((id) => {
+    const b = dsButton(SCENE_LABELS[id], 'dsdot-chip');
+    b.dataset.scene = id;
+    b.addEventListener('click', () => setScene(id));
+    sceneHost.append(b);
+    return b;
+  });
+  sceneGroup.append(sceneHost);
+  panel.append(sceneGroup);
+
   // 角色 / 动作 / 印法 / 入场
   const grid1 = dsEl('div', 'dsdot-grid2');
   const creatureField = dsEl('label', 'dsdot-field');
   creatureField.append(dsEl('span', '', '角色'));
   const creatureSel = dsEl('select', 'dsdot-select');
   refs.creature = creatureSel;
-  const opts1 = [['random', '随机角色'], ...Object.keys(PACK.acts).map((id) => [id, PACK.names[id] || id])];
-  for (const [v, l] of opts1) { const o = dsEl('option', '', l); o.value = v; creatureSel.append(o); }
+  function syncScene() {
+    for (const b of sceneChips) b.setAttribute('aria-pressed', String(b.dataset.scene === params.scene));
+    creatureSel.textContent = '';
+    const opts = [['random', '随机角色'], ...sceneRoster(params.scene).map((id) => [id, PACK.names[id] || id])];
+    for (const [v, l] of opts) { const o = dsEl('option', '', l); o.value = v; creatureSel.append(o); }
+    if (params.creature !== 'random' && !sceneRoster(params.scene).includes(params.creature)) { params.creature = 'random'; params.act = 'random'; }
+    creatureSel.value = params.creature;
+  }
+  function setScene(id) {
+    if (!SCENE_IDS.includes(id)) return;
+    params.scene = id; params.creature = 'random'; params.act = 'random';
+    tourLeg = 0; tourShows = 0;
+    save(); syncScene(); syncActs(); playNow();
+  }
   creatureField.append(creatureSel);
   const actField = dsEl('label', 'dsdot-field');
   actField.append(dsEl('span', '', '动作'));
@@ -678,7 +717,7 @@ function dsMount(ctx, host) {
     look.append(row);
   }
   const checks = dsEl('div', 'dsdot-checks');
-  for (const [key, label] of [['water', '水面与水花'], ['bubbles', '气泡'], ['trail', '残影']]) {
+  for (const [key, label] of [['water', '水花与云气'], ['bubbles', '气泡与飞屑'], ['trail', '残影']]) {
     const lab = dsEl('label');
     const cb = dsEl('input'); cb.type = 'checkbox';
     cb.addEventListener('change', () => {
@@ -786,7 +825,7 @@ function dsMount(ctx, host) {
   }
   function syncAll() {
     syncPapers(); syncInk(); syncDirs();
-    refs.creature.value = params.creature;
+    syncScene();
     syncActs();
     refs.effect.value = params.effect;
     for (const [key, , , , , format] of DS_SLIDERS) {
@@ -879,7 +918,8 @@ function dsMount(ctx, host) {
     seek(value) { if (!player.state().show) playNow(); player.seek(value); },
     setPaper,
     setInk(key) { params.ink = key; save(); syncInk(); setCurrentInk(); },
-    setCreature(id) { if (id !== 'random' && !PACK.acts[id]) return; params.creature = id; params.act = 'random'; save(); syncAll(); playNow(); },
+    setScene,
+    setCreature(id) { if (id !== 'random' && !PACK.acts[id]) return; if (id !== 'random') params.scene = sceneOf(id); params.creature = id; params.act = 'random'; save(); syncAll(); playNow(); },
     setEffect(id) { params.effect = id; save(); syncAll(); const s = player.state(); if (!s.show) playNow(); else if (id !== 'auto') player.setEffect(id); },
     setParam(key, value) {
       if (!(key in DS_DEFAULTS) || key === 'paper') return;
