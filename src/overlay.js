@@ -24,6 +24,15 @@ const DS_INKS = [['theme', '自定'], ['white', '素白'], ['black', '玄墨'], 
 const DS_FIXED_INKS = { white: '#ffffff', black: '#000000' };
 const DS_DIRS = [['random', '随机'], ['right', '左 → 右'], ['left', '右 → 左']];
 
+// 只有会转身的动物才有左右朝向：转场（鲲鹏、雨落成海）固定不镜像；
+// 天象也没有朝向，而且烟花「智能绽放」拼出的 AI 字样被镜像后会变成反字。
+function dsMirrorFor(scene, dir) {
+  if (scene !== 'ocean' && scene !== 'sky') return false;
+  if (dir === 'left') return true;
+  if (dir === 'right') return false;
+  return Math.random() < 0.5;
+}
+
 // 墨色解析：theme 是旧版「随纸」留下的兼容值，加载时会迁移成当前纸的默认色；
 // random 在完整 24 位 RGB 里等概率取一个颜色，不再是纸面色板里的有限几色。
 function dsRandomInk() {
@@ -537,7 +546,7 @@ function dsMount(ctx, host) {
     else act = (lastAct[id] + 1 + Math.floor(Math.random() * Math.max(1, acts.length - 1))) % acts.length;
     lastAct[id] = act;
     lastCreature = id;
-    const mirror = sceneOf(id) === 'bridge' ? false : params.dir === 'left' ? true : params.dir === 'right' ? false : Math.random() < 0.5;
+    const mirror = dsMirrorFor(sceneOf(id), params.dir);
     return { id, act, mirror };
   }
   function pickEffect() {
