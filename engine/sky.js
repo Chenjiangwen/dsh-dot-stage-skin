@@ -1,4 +1,4 @@
-  /* 主题包：长空。鹰、仙鹤、蜂鸟、猫头鹰、椋鸟群、蝴蝶，每位三套编舞 */
+  /* 主题包：长空。鹰、仙鹤、蜂鸟、猫头鹰、椋鸟群，每位三套编舞 */
 
   /* ═══════════════════════════ 模型 ═══════════════════════════ */
 
@@ -34,10 +34,10 @@
 
   const EAGLE_R = profile([[0, 1], [0.08, 3.4], [0.18, 3.9], [0.26, 3.4], [0.45, 6.6], [0.68, 5], [0.88, 2.6], [1, 1.6]]);
   function eagle(S, P, ph, o = {}) {
-    const { fold = 0, talons = 0, amp = 0.55 } = o;
+    const { fold = 0, talons = 0, amp = 0.55, raise = 0.12 } = o;
     const L = 36, X = (s) => L * (0.5 - s);
     body(S, P, { L, ry: EAGLE_R, rz: 0.85, rings: 30, seg: 20, color: (s, th) => (s < 0.24 || s > 0.9 ? 1.08 : th > 2 ? 0.66 : 0.5) });
-    birdWings(S, P, { x: 2, s1: 19, s2: 27, c: 14, a1: 0.12 + amp * Math.sin(ph), a2: 0.28 + amp * 1.35 * Math.sin(ph - 0.9), sweep: 6, fold, alb: 0.72, tip: 0.46, fingers: 6 });
+    birdWings(S, P, { x: 2, s1: 19, s2: 27, c: 14, a1: raise + amp * Math.sin(ph), a2: raise + 0.16 + amp * 1.35 * Math.sin(ph - 0.9), sweep: 6, fold, alb: 0.72, tip: 0.46, fingers: 6 });
     tailFan(S, P, X(0.92), 12, 9, 1.0);
     // 钩喙
     fin(S, P, [[X(0.02), -1.6, 1], [X(-0.09), -0.6, 1], [X(-0.11), 2.6, 1], [X(-0.05), 0.8, 1], [X(0.02), 1.4, 1]], 0.85, 4);
@@ -78,6 +78,131 @@
         fin(S, P, [[-6, -3, 5.5 * k], [-22, 4, 1.5 * k], [-17, 8, 2 * k], [-7, 1, 5 * k]], 0.34, 6);
       }
     }
+  }
+
+  // 仙鹤（2D）：颈是一条连续曲线，腿用两节关节解算
+  const NECK = {
+    stand: [21, -5, 13, -19, 21, -29, 0.18],
+    alert: [19, -9, 15, -24, 20, -34, 0],
+    call: [17, -11, 15, -25, 18, -37, -1.15],
+    bow: [27, -5, 36, 2, 33, 15, 1.05],
+    feed: [27, 2, 34, 17, 30, 31, 1.35],
+    arch: [25, -7, 9, -19, 15, -30, -0.35],
+    fly: [21, -3, 30, -6, 41, -7, 0.06],
+  };
+  // keys: [[时间, 姿态名], ...]，姿态间平滑过渡
+  function neckAt(keys, t) {
+    let i = 0;
+    while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const [t0, a] = keys[i], [t1, b] = keys[i + 1], u = smooth(t0, t1, t);
+    return NECK[a].map((v, j) => lerp(v, NECK[b][j], u));
+  }
+  const dark = (a) => `rgba(0,0,0,${a})`;
+  function craneLeg(ctx, hx, hy, fx, fy, v, toes) {
+    const A = 17, B = 18;
+    let dx = fx - hx, dy = fy - hy, L = Math.hypot(dx, dy);
+    if (L > A + B - 0.1) { const k = (A + B - 0.1) / L; dx *= k; dy *= k; L = A + B - 0.1; fx = hx + dx; fy = hy + dy; }
+    const base = Math.atan2(dy, dx), bend = Math.acos(clamp((A * A + L * L - B * B) / (2 * A * L), -1, 1));
+    const kx = hx + Math.cos(base + bend) * A, ky = hy + Math.sin(base + bend) * A;
+    ctx.lineCap = 'round';
+    const seg = (x0, y0, x1, y1, w) => { ctx.strokeStyle = gray(v); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+    seg(hx, hy, kx, ky, 2); seg(kx, ky, fx, fy, 1.4);
+    if (toes) { seg(fx, fy, fx + 5, fy + 0.8, 1.1); seg(fx, fy, fx - 2.5, fy + 0.8, 1.1); }
+  }
+  // lift: -1 翅膀压到底 .. 1 抬到顶
+  function craneWing(ctx, lift, open, v, dx) {
+    if (open <= 0.02) return;
+    const H = 40 * lift * open, L = open;
+    const tip = [dx - 14 * L, -6 - H], mid = [dx + 5 * L, -8 - H * 0.66];
+    ctx.fillStyle = gray(v);
+    ctx.beginPath();
+    ctx.moveTo(dx + 10, -5);
+    ctx.quadraticCurveTo(dx + 12, mid[1] - 2, mid[0], mid[1]);
+    ctx.quadraticCurveTo(dx - 4 * L, tip[1] - 2, tip[0], tip[1]);
+    // 指状初级飞羽
+    for (let i = 0; i < 5; i++) {
+      const u = i / 5;
+      ctx.lineTo(tip[0] - 11 * L * (1 - u * 0.5) + i * 1.5, tip[1] + i * (H * 0.07) + 4 + i * 1.6);
+      ctx.lineTo(tip[0] + 1 + i * 0.6, tip[1] + (i + 1) * (H * 0.085) + 2 + i * 1.5);
+    }
+    ctx.quadraticCurveTo(dx - 19 * L, -2 - H * 0.2, dx - 15, 3);
+    ctx.closePath();
+    ctx.fill();
+    // 黑色次级飞羽与羽缝
+    shape(ctx, [[dx - 15, 3], [dx - 20 * L, -1 - H * 0.26], [dx - 15 * L, -3 - H * 0.45], [dx - 6, -1 - H * 0.18], [dx - 2, 1]], 0.95);
+    for (let i = 0; i < 4; i++) stroke(ctx, [[dx + 4 - i * 3, -5 - H * 0.1], [tip[0] - 4 + i * 1.5, tip[1] + 3 + i * H * 0.11]], 0.7, 0.3);
+  }
+  function craneSide(ctx, x, y, o = {}) {
+    const { s = 1, face = 1, pitch = 0, neck = NECK.stand, open = 0, lift = 0, legs = null, fly = 0 } = o;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s * face, s);
+    // 腿不随身体俯仰，脚才能踩稳
+    const [far, near] = legs || [[-3, 30], [3, 30]];
+    const trail = (f, dy) => [lerp(f[0], -34, fly), lerp(f[1], 9 + dy, fly)];
+    const a = trail(far, -1.5), b = trail(near, 1);
+    craneLeg(ctx, -3, 6, a[0], a[1], 0.45, fly < 0.5);
+    ctx.rotate(pitch);
+    craneWing(ctx, lift * 0.9, open, 0.45, 5);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s * face, s);
+    craneLeg(ctx, 0, 6, b[0], b[1], 0.75, fly < 0.5);
+    ctx.rotate(pitch);
+    // 身体
+    ctx.fillStyle = gray(0.62);
+    ctx.beginPath();
+    ctx.moveTo(15, -3);
+    ctx.bezierCurveTo(10, -11, -7, -10, -17, -3);
+    ctx.lineTo(-23, 3);
+    ctx.bezierCurveTo(-13, 6, -8, 10, 2, 9);
+    ctx.bezierCurveTo(11, 8, 17, 3, 15, -3);
+    ctx.fill();
+    // 尾部垂羽
+    const droop = 1 - Math.max(open, fly);
+    ctx.fillStyle = gray(0.95);
+    ctx.beginPath();
+    ctx.moveTo(-9, -6);
+    ctx.quadraticCurveTo(-24, -6, -28, 4 + 7 * droop);
+    ctx.quadraticCurveTo(-21, 2 + 3 * droop, -15, 4);
+    ctx.quadraticCurveTo(-12, -1, -9, -6);
+    ctx.fill();
+    if (open < 0.5) {
+      stroke(ctx, [[9, -3], [-2, -1], [-16, 1]], 0.9, 0.95);
+      stroke(ctx, [[4, 1], [-8, 3], [-15, 4]], 0.7, 0.8);
+    }
+    // 颈：沿曲线铺一串渐细的圆
+    const [c1x, c1y, c2x, c2y, hx, hy, beak] = neck;
+    const bez = (u) => { const m = 1 - u; return [m * m * m * 11 + 3 * m * m * u * c1x + 3 * m * u * u * c2x + u * u * u * hx, m * m * m * -2 + 3 * m * m * u * c1y + 3 * m * u * u * c2y + u * u * u * hy]; };
+    for (let i = 0; i <= 44; i++) {
+      const u = i / 44, p = bez(u);
+      ctx.fillStyle = gray(u > 0.34 && u < 0.9 ? 0.98 : 0.66);
+      ctx.beginPath(); ctx.arc(p[0], p[1], lerp(4.4, 1.5, Math.pow(u, 0.6)), 0, TAU); ctx.fill();
+    }
+    ctx.fillStyle = gray(0.66);
+    ctx.beginPath(); ctx.ellipse(hx + 1, hy, 3.2, 2.4, beak * 0.5, 0, TAU); ctx.fill();
+    ctx.translate(hx + 1, hy);
+    ctx.rotate(beak);
+    shape(ctx, [[2.4, -1.3], [13, 0.2], [2.4, 1.3]], 1);
+    spot(ctx, 0.2, -1.9, 1.3, 1);
+    ctx.fillStyle = dark(1); ctx.beginPath(); ctx.arc(1.4, -0.3, 0.75, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s * face, s);
+    ctx.rotate(pitch);
+    craneWing(ctx, lift, open, 0.82, -1);
+    ctx.restore();
+  }
+  // 行走：支撑脚钉在地上，摆动脚抬起前伸。dist 为已走过的距离
+  function gait(dist, stride, ground, high = 6) {
+    return [0.5, 0].map((off) => {
+      const p = (((dist / (2 * stride) + off) % 1) + 1) % 1;
+      if (p < 0.5) return [stride / 2 - (p / 0.5) * stride, ground];
+      const v = (p - 0.5) / 0.5;
+      return [-stride / 2 + v * stride, ground - high * Math.sin(Math.PI * v)];
+    });
   }
 
   const HUMM_R = profile([[0, 1.2], [0.12, 3.8], [0.28, 3.4], [0.5, 4.6], [0.75, 2.8], [1, 0.9]]);
@@ -145,36 +270,6 @@
     ctx.restore();
   }
 
-  // 蝴蝶（2D）：ang 朝向，flap 0 合拢..1 全展，grow 破茧时翅膀舒展
-  function butterfly(ctx, x, y, s, o = {}) {
-    const { ang = 0, flap = 1, grow = 1, tone = 0.9 } = o;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(ang);
-    ctx.scale(s, s);
-    const w = (0.34 + 0.66 * flap) * (0.35 + 0.65 * grow), h = 0.25 + 0.75 * grow;
-    for (const k of [1, -1]) {
-      ctx.save();
-      ctx.scale(k * w * (k < 0 ? 0.9 : 1), h);
-      const path = (pts, v) => {
-        ctx.fillStyle = gray(v); ctx.beginPath(); ctx.moveTo(pts[0], pts[1]);
-        for (let i = 2; i < pts.length; i += 6) ctx.bezierCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], pts[i + 4], pts[i + 5]);
-        ctx.closePath(); ctx.fill();
-      };
-      path([1, -3, 8, -22, 26, -26, 27, -17, 28, -8, 20, -1, 1, 0], tone);
-      path([1, 1, 14, -1, 23, 7, 17, 15, 14, 21, 11, 16, 11, 24, 6, 18, 2, 11, 1, 2], tone * 0.78);
-      path([4, -4, 9, -16, 20, -21, 22, -15, 21, -9, 16, -4, 4, -3], 0.3);
-      path([4, 3, 11, 2, 16, 8, 13, 12, 10, 14, 5, 9, 4, 4], 0.34);
-      for (const [px, py, r] of [[18, -14, 3], [13, -9, 2.1], [11, 8, 2.4], [23.5, -19, 1.2], [24, -13, 1.2], [21, -7, 1.1], [17, 13, 1]]) spot(ctx, px, py, r, 1);
-      for (const [px, py] of [[21, -19], [23, -10], [16, 9], [9, 14]]) stroke(ctx, [[2, 0], [px, py]], 0.7, 0.95);
-      ctx.restore();
-    }
-    stroke(ctx, [[0, -5], [0, 11]], 2.6, 0.75);
-    spot(ctx, 0, -7, 1.9, 0.9);
-    for (const k of [1, -1]) { stroke(ctx, [[0, -8], [k * 4, -14], [k * 7, -17]], 0.7, 0.8); spot(ctx, k * 7, -17, 1, 0.9); }
-    ctx.restore();
-  }
-
   function blossom(ctx, x, y, s, rot = 0, a = 1) {
     for (let i = 0; i < 5; i++) {
       const t = rot + (i / 5) * TAU;
@@ -203,6 +298,32 @@
     stroke(ctx, pts, w, 0.55);
     stroke(ctx, pts.map(([x, y]) => [x, y - w * 0.28]), w * 0.3, 0.9);
     pts.forEach(([x, y], i) => { if (i % 2) stroke(ctx, [[x, y], [x + 6, y - 9], [x + 13, y - 12]], w * 0.4, 0.55); });
+  }
+
+  // ── 按受力确定姿态的飞行：机头沿速度方向，背部朝向升力方向（加速度减重力） ──
+  const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const vnorm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // pos 世界坐标；f 前向；d 腹部方向；elev 俯视角（远处抬高）
+  function rig(pos, f, d, scale, elev = 0) {
+    const ce = Math.cos(elev), se = Math.sin(elev);
+    const tilt = (v) => [v[0], v[1] * ce + v[2] * se, v[2] * ce - v[1] * se];
+    f = vnorm(f);
+    const k = f[0] * d[0] + f[1] * d[1] + f[2] * d[2];
+    d = vnorm([d[0] - f[0] * k, d[1] - f[1] * k, d[2] - f[2] * k]);
+    const F = tilt(f), D = tilt(d), R = tilt(vcross(f, d));
+    const c = tilt([pos[0] - 96, pos[1] - 54, pos[2]]);
+    const o = [c[0] + 96, c[1] + 54, c[2]];
+    const s = scale * ((FX && FX.animalScale) || 1);
+    const dir = (p) => [0, 1, 2].map((i) => F[i] * p[0] + D[i] * p[1] + R[i] * p[2]);
+    return { rot: dir, nrm: (n) => dir(n), scale: s, at: (p) => { const q = dir(p); return [o[0] + q[0] * s, o[1] + q[1] * s, o[2] + q[2] * s]; } };
+  }
+  // 由轨迹求速度与受力
+  function flight(path, u, g) {
+    const h = 0.012, a = path(u - h), b = path(u), c = path(u + h);
+    const vel = vsub(c, a);
+    const acc = [0, 1, 2].map((i) => (c[i] - 2 * b[i] + a[i]) / (h * h));
+    return { pos: b, f: vel, d: vnorm([-acc[0], g - acc[1], -acc[2]]) };
   }
 
   // 一只鸟沿路径飞行
@@ -243,41 +364,100 @@
         const k = win(u, 0.55, 0.8);
         if (live(k)) { cloud(ctx, 122, 90 - 4 * k, 0.6 + k, 0.5 * (1 - k), 9); motes(ctx, t * 3, 124, 76, { n: 22, spread: 34, a: 1 - k }); }
       }),
-      airAct('乘风盘旋', 11000, (ctx, t, S) => {
-        wind(ctx, t, 0.3, { n: 8 });
-        cloud(ctx, 150 - 30 * t, 72, 1.2, 0.26, 5);
-        const path = route([[-70, 70, -30], [40, 56, -90], [130, 34, -120], [160, 30, -50], [110, 40, 20], [60, 40, -20], [84, 46, 40], [112, 54, 120], [150, 6, 150], [240, -60, 160]]);
+      airAct('乘风盘旋', 13000, (ctx, t, S) => {
+        wind(ctx, t, 0.24, { n: 7, speed: 0.6 });
+        cloud(ctx, 156 - 24 * t, 82, 1.2, 0.24, 5); cloud(ctx, 34 - 12 * t, 20, 0.8, 0.18, 25);
+        // 进场直线 → 在热气流里盘旋一整圈并爬升 → 沿切线离开
+        const R = 58, IN = 150, ARC = TAU * R, OUT = 190, TOTAL = IN + ARC + OUT;
+        const path = (v) => {
+          const s = v * TOTAL;
+          const y = 56 - 30 * smooth(0, 1, v);
+          if (s < IN) return [96 - (IN - s), y, R];
+          if (s < IN + ARC) { const a = (s - IN) / R; return [96 + R * Math.sin(a), y, R * Math.cos(a)]; }
+          return [96 + (s - IN - ARC), y - 26 * ((s - IN - ARC) / OUT) ** 2, R];
+        };
         const u = win(t, 0, 0.98);
-        fly(S, path, u, (S2, P) => eagle(S2, P, u * 34, { amp: 0.16 + 0.42 * Math.max(0, Math.sin(u * 13)) }), { scale: 1, roll: -0.75 });
+        const m = flight(path, u, 2600);
+        const beat = (1 - smooth(0.08, 0.2, u)) + smooth(0.84, 0.92, u);
+        eagle(S, rig(m.pos, m.f, m.d, 0.92, 0.42), t * 34, { amp: 0.03 + 0.4 * beat, raise: 0.2 });
       }),
-      airAct('双鹰争空', 9500, (ctx, t, S) => {
-        cloud(ctx, 30, 84, 1.2, 0.26, 6); cloud(ctx, 164, 90, 1.4, 0.26, 7); wind(ctx, t, 0.18, { n: 6, speed: 0.8 });
-        const meet = smooth(0.04, 0.36, t), part = smooth(0.7, 0.96, t), spin = smooth(0.36, 0.7, t);
-        const a = spin * TAU * 1.6, r = 26 - 6 * Math.sin(Math.PI * spin);
+      airAct('双鹰争空', 11000, (ctx, t, S) => {
+        cloud(ctx, 28, 88, 1.2, 0.22, 6); cloud(ctx, 166, 92, 1.4, 0.22, 7); wind(ctx, t, 0.14, { n: 5, speed: 0.5 });
+        // 鹰的炫耀飞行：对向掠近 → 下方一只翻身亮爪 → 扣爪翻滚下坠 → 松开拉起
+        const LOCK = 0.38, FREE = 0.72, R = 15;
+        const drop = (v) => 30 + 40 * v * v;
+        const spin = (v) => Math.PI / 2 + TAU * 2 * (0.35 * v + 0.65 * v * v);
+        const spinEnd = TAU * 2 * (0.35 + 1.3) / (FREE - LOCK);
         for (const k of [1, -1]) {
-          const x = 96 - k * lerp(150, r * Math.cos(a), meet) - k * 160 * part * part;
-          const y = lerp(30 - 12 * k, 52 - k * r * 0.7 * Math.sin(a), meet) - k * 30 * part;
-          eagle(S, pose({ x, y, z: k * 16 * Math.sin(a), yaw: (k > 0 ? 0 : Math.PI) + 0.25 * Math.sin(a), pitch: -0.5 * spin * (1 - part), roll: -0.45 * k, scale: 0.82 }), t * 40 + (k > 0 ? 0 : 2), { talons: meet * (1 - part), amp: 0.6 });
+          let pos, f, d, talons = 0, amp = 0.4, raise = 0.15, ph = t * 30 + (k > 0 ? 0 : 2);
+          if (t < LOCK) {
+            const v = t / LOCK, turn = smooth(0.66, 1, v);
+            // k=1 低位、自右向左；k=-1 高位、自左向右并俯冲
+            const x = 96 + k * 150 * (1 - v) * (1 - v * 0.15);
+            const y = k > 0 ? 30 + R + 8 * (1 - v) : 30 - R - 24 * (1 - v) * (1 - v);
+            pos = [x, y, 0]; f = [-k, k > 0 ? -0.12 * (1 - v) : 0.6 * (1 - v), 0];
+            const roll = k > 0 ? Math.PI * turn : 0;
+            d = [0, Math.cos(roll), Math.sin(roll)];
+            talons = smooth(0.62, 0.96, v); raise = 0.15 + 0.4 * turn; amp = 0.4 - 0.25 * turn;
+          } else if (t < FREE) {
+            const v = win(t, LOCK, FREE), a = spin(v) + (k > 0 ? 0 : Math.PI);
+            const c = [Math.cos(a), Math.sin(a)];
+            pos = [96 + c[0] * R, drop(v) + c[1] * R, 0];
+            f = [-Math.sin(a), Math.cos(a), 0]; d = [-c[0], -c[1], 0];
+            talons = 1; amp = 0.14; raise = 0.55;
+          } else {
+            const v = win(t, FREE, 0.98), a = spin(1) + (k > 0 ? 0 : Math.PI);
+            const c = [Math.cos(a), Math.sin(a)];
+            // 沿松爪瞬间的切线速度飞出，随后被升力拉起
+            const vx = -Math.sin(a) * R * spinEnd * 0.26, vy = 40 * 2 / (FREE - LOCK) * 0.26;
+            const at = (w) => [96 + c[0] * R + vx * (w * 0.7 + w * w * 0.9), drop(1) + c[1] * R + vy * w * (1 - w) * 1.1 - 36 * w * w, 0];
+            pos = at(v);
+            f = vsub(at(v + 0.02), at(v - 0.02));
+            const roll = k > 0 ? Math.PI * (1 - smooth(0, 0.3, v)) : 0;
+            const n = vnorm([-f[1] * Math.sign(f[0] || 1), Math.abs(f[0]), 0]);
+            d = [n[0] * Math.cos(roll), n[1] * Math.cos(roll), Math.sin(roll)];
+            talons = 1 - smooth(0, 0.2, v); amp = 0.3 + 0.35 * smooth(0, 0.3, v); ph = t * 42;
+          }
+          // 整体稍向观众偏转，两翼才看得见
+          const yaw = (v) => [v[0] * 0.94 - v[2] * 0.34, v[1], v[0] * 0.34 + v[2] * 0.94];
+          eagle(S, rig(pos, yaw(f), yaw(d), 0.8, 0.3), ph, { talons, amp, raise });
         }
         S.flush(ctx);
-        const k = win(t, 0.36, 0.8);
-        if (live(k)) motes(ctx, t * 2.4, 96, 44, { n: 18, spread: 40, a: Math.sin(Math.PI * k) });
+        const q = win(t, LOCK, 0.9);
+        if (live(q)) motes(ctx, t * 2.2, 96, 40, { n: 16, spread: 36, drop: 40, a: Math.sin(Math.PI * q) });
       }),
     ],
 
     crane: [
-      airAct('双鹤起舞', 11000, (ctx, t, S) => {
-        sea(ctx, t * 0.3);
-        for (let i = 0; i < 34; i++) { const rnd = mulberry32(200 + i), x = i < 17 ? rnd() * 40 : 152 + rnd() * 40, h = 10 + rnd() * 22; stroke(ctx, [[x, 98], [x + 2 * Math.sin(t * 8 + i), 98 - h * 0.6], [x + 5 * Math.sin(t * 8 + i), 98 - h]], 0.8, 0.45); }
-        const off = smooth(0.7, 0.98, t), come = easeOutCubic(win(t, 0, 0.14));
-        const dance = smooth(0.14, 0.2, t) * (1 - smooth(0.66, 0.72, t));
+      airAct('双鹤起舞', 14000, (ctx, t) => {
+        sea(ctx, t * 0.2);
+        for (let i = 0; i < 30; i++) { const rnd = mulberry32(200 + i), x = i < 15 ? rnd() * 30 : 162 + rnd() * 30, h = 9 + rnd() * 20; ctx.lineWidth = 0.7; ctx.strokeStyle = white(0.4); ctx.beginPath(); ctx.moveTo(x, 100); ctx.quadraticCurveTo(x + 1, 100 - h * 0.7, x + 4 + 2 * Math.sin(t * 6 + i), 100 - h); ctx.stroke(); }
+        const S0 = 0.92, floor = 64, foot = 33;
+        // 轻跳：起跳下蹲、腾空、落地缓冲
+        const hop = (a, b) => { const u = win(t, a, b); return live(u) ? 4 * u * (1 - u) : 0; };
+        const crouch = (c) => Math.max(0, 1 - Math.abs(t - c) / 0.022);
+        const wave = (a, b) => { const u = win(t, a, b); return live(u) ? Math.sin(Math.PI * u) : 0; };
+        const off = win(t, 0.73, 0.99);
         for (const k of [1, -1]) {
-          const lag = k > 0 ? 0 : 0.5;
-          const hop = Math.max(0, Math.sin((t * 6.5 + lag) * Math.PI)) * dance;
-          const bow = Math.max(0, Math.sin((t * 4.2 + lag) * TAU)) * dance * (1 - hop);
-          const x = 96 - k * (30 + 110 * (1 - come)) + k * 150 * off * off;
-          const y = 71 - 20 * hop - 95 * off * off;
-          crane(S, pose({ x, y, yaw: (k > 0 ? 0 : Math.PI) + 0.2, pitch: -0.3 * off, roll: -0.3 * hop * k, scale: 0.98 }), t * 38 + lag * 6, { fly: smooth(0.72, 0.84, t), bow, open: clamp(hop * 1.6 + smooth(0.68, 0.76, t), 0, 1), step: come < 0.98 ? t * 70 : 0 });
+          const mine = k > 0 ? [0.42, 0.53] : [0.54, 0.65];
+          const jump = hop(mine[0], mine[1]) * 22;
+          const dip = Math.max(crouch(mine[0] - 0.012), crouch(mine[1] + 0.012)) * 4;
+          const go = Math.max(0, off - (k > 0 ? 0 : 0.06));
+          const walk = easeOutCubic(win(t, 0, 0.16));
+          // 起飞前后一只鹤转身，两只朝同一方向离开
+          const turn = k < 0 ? smooth(0.67, 0.73, t) : 0;
+          const face = k > 0 ? 1 : (turn < 0.5 ? -1 : 1) * Math.max(0.25, Math.abs(1 - 2 * turn));
+          const x = 96 - k * (33 + 96 * (1 - walk)) + 150 * go * go + 34 * go;
+          const y = floor - jump + dip - 30 * go - 62 * go * go;
+          const up = smooth(0.0, 0.3, go);
+          const dance = Math.max(wave(mine[0] - 0.015, mine[1] + 0.02), k < 0 ? wave(0.66, 0.74) * 0.6 : 0);
+          const open = Math.max(wave(0.17, 0.31) * 0.62, dance, smooth(0.69, 0.75, t));
+          const flap = go > 0 ? Math.sin(t * 58 + (k > 0 ? 0 : 1.6)) : dance > 0.05 ? 0.45 + 0.55 * Math.sin(t * 70) : 0.42;
+          const neck = neckAt([[0, 'stand'], [0.15, 'alert'], [0.23, 'bow'], [0.3, 'bow'], [0.37, 'call'], [0.42, 'call'], [mine[0] + 0.03, 'arch'], [mine[1], 'arch'], [mine[1] + 0.05, k > 0 ? 'call' : 'stand'], [0.71, 'stand'], [0.8, 'fly'], [1, 'fly']].filter((v, i, list) => i === 0 || v[0] > list[i - 1][0]), t);
+          let legs = walk < 0.995 ? gait(96 * walk, 13, foot) : [[-4, foot - dip], [4, foot - dip]];
+          if (jump > 0.5) legs = [[-6, foot - jump * 0.22], [3, foot - jump * 0.34]];
+          if (go > 0) legs = [[-8 - 10 * up, foot - 6 * up], [-2 - 14 * up, foot - 8 * up]];
+          craneSide(ctx, x, y, { s: S0, face, pitch: -0.2 * wave(0.42, 0.65) * (dance > 0 ? 1 : 0) - 0.22 * up * (1 - smooth(0.6, 1, go)), neck, open, lift: flap, legs, fly: smooth(0.05, 0.32, go) });
         }
       }),
       airAct('长空列阵', 10500, (ctx, t, S) => {
@@ -289,16 +469,29 @@
           crane(S, pose({ x, y, z: -n * 12, yaw: Math.PI - 0.18, roll: 0.45, scale: 0.5 }), t * 42 - n * 0.8, { fly: 1, open: 1 });
         }
       }),
-      airAct('涉水起飞', 10000, (ctx, t, S) => {
+      airAct('涉水起飞', 13000, (ctx, t) => {
         sea(ctx, t);
-        const ring = (x, k) => { if (live(k)) for (let j = 0; j < 3; j++) { const r = (4 + 30 * k) * (1 - j * 0.25); ctx.strokeStyle = white(0.8 * (1 - k)); ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(x, 95, r, r * 0.16, 0, 0, TAU); ctx.stroke(); } };
-        const run = smooth(0.5, 0.74, t), up = smooth(0.66, 0.97, t);
-        const x = 68 + 36 * run + 170 * up * up, y = 71 - 92 * up * up - 3 * run;
-        const bow = smooth(0.18, 0.28, t) * (1 - smooth(0.38, 0.47, t));
-        above(ctx, () => { crane(S, pose({ x, y, pitch: -0.34 * up * (1 - up), yaw: 0.16, scale: 1.18 }), t * 34, { fly: smooth(0.72, 0.86, t), bow, open: smooth(0.5, 0.62, t), lift: 1 - smooth(0.46, 0.52, t), step: run > 0 && up < 0.3 ? t * 90 : 0 }); S.flush(ctx); });
-        ring(96, win(t, 0.3, 0.52)); ring(72, win(t, 0.5, 0.68)); ring(88, win(t, 0.57, 0.76)); ring(108, win(t, 0.64, 0.86));
-        splash(ctx, 90, win(t, 0.56, 0.7), { power: 0.35, seed: 41 }); splash(ctx, 112, win(t, 0.66, 0.82), { power: 0.5, seed: 42 });
-        ring(68, win(t, 0.03, 0.3));
+        const floor = 63, foot = 33;
+        const ring = (x, k) => { if (live(k)) for (let j = 0; j < 3; j++) { const r = (3 + 26 * k) * (1 - j * 0.25); ctx.strokeStyle = white(0.8 * (1 - k)); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.ellipse(x, 96, r, r * 0.16, 0, 0, TAU); ctx.stroke(); } };
+        // 单脚静立 → 低头啄水 → 抬头张望 → 助跑扇翅 → 离水爬升
+        const run = win(t, 0.5, 0.74), dist = 58 * Math.pow(clamp(run, 0, 1), 1.8);
+        const air = win(t, 0.74, 0.99), a = clamp(air, 0, 1);
+        const x = 48 + dist + 58 * 1.8 / 0.24 * 0.25 * a + 46 * a * a;
+        const bounce = live(run) ? -1.6 * Math.abs(Math.sin((dist / 24) * Math.PI)) : 0;
+        const y = floor + bounce - 34 * a - 56 * a * a;
+        const tuck = 1 - smooth(0.12, 0.18, t);
+        let legs = [[lerp(-3, -7, tuck), lerp(foot, 17, tuck)], [3, foot]];
+        if (run > 0) legs = gait(dist, 12, foot, 8);
+        if (air > 0) legs = [[-9, foot - 5], [-3, foot - 3]];
+        const open = smooth(0.48, 0.55, t);
+        const flap = Math.sin(run < 1 ? 1.2 + dist / 24 * TAU : t * 62);
+        const neck = neckAt([[0, 'stand'], [0.14, 'stand'], [0.24, 'feed'], [0.3, 'feed'], [0.33, 'bow'], [0.36, 'feed'], [0.45, 'alert'], [0.52, 'stand'], [0.6, 'fly'], [1, 'fly']], t);
+        const step = Math.floor(dist / 12);
+        craneSide(ctx, x, y, { s: 0.98, neck, open, lift: open < 1 ? 0.3 : flap, legs, fly: smooth(0, 0.3, air), pitch: -0.08 * smooth(0, 0.6, run) - 0.14 * a * (1 - smooth(0.5, 1, a)) });
+        ring(54, win(t, 0.02, 0.2)); ring(80, win(t, 0.24, 0.42)); ring(82, win(t, 0.34, 0.52));
+        if (live(run) && step >= 1) splash(ctx, 48 + step * 12 - 3, (dist - step * 12) / 12 * 0.9, { power: 0.32 + 0.05 * step, seed: 40 + step, y: 96 });
+        splash(ctx, 106, win(t, 0.74, 0.9), { power: 0.55, seed: 46, y: 96 });
+        ring(110, win(t, 0.76, 0.96));
       }),
     ],
 
@@ -315,14 +508,11 @@
         }
         motes(ctx, t, fx, 58, { n: 9, spread: 22, drop: 30, a: 0.7 * smooth(0.36, 0.5, t) });
       }),
-      airAct('之字闪现', 7000, (ctx, t, S) => {
+      airAct('闪现悬停', 7000, (ctx, t, S) => {
         const stops = [[-40, 70], [42, 36], [92, 72], [132, 30], [70, 24], [116, 56], [164, 46], [236, 6]];
         const at = (v) => { const f = clamp(v, 0, 0.999) * (stops.length - 1), i = Math.floor(f), k = smooth(0.55, 1, f - i); return [lerp(stops[i][0], stops[i + 1][0], k), lerp(stops[i][1], stops[i + 1][1], k)]; };
         const u = win(t, 0.02, 0.96);
         if (!live(u)) return;
-        const trail = [];
-        for (let i = 0; i <= 40; i++) trail.push(at(u - 0.16 + (i / 40) * 0.16));
-        for (let i = 1; i < trail.length; i++) if (Math.hypot(trail[i][0] - trail[i - 1][0], trail[i][1] - trail[i - 1][1]) > 0.3) stroke(ctx, [trail[i - 1], trail[i]], 0.4 + (i / 40) * 1.8, 0.6 * (i / 40));
         const p = at(u), q = at(u + 0.02), right = q[0] >= p[0] - 0.5;
         hummer(S, pose({ x: p[0], y: p[1] + Math.sin(t * 80), yaw: right ? 0.2 : Math.PI - 0.2, pitch: -0.25, roll: right ? -0.35 : 0.35, scale: 1.4 }), t * 240);
       }),
@@ -346,11 +536,28 @@
         owlFront(ctx, 78, 56 - 70 * leave * leave - 3 * open, 1.02 + 0.9 * leave, { turn, blink, open, flap: open * (0.25 + 0.55 * Math.sin(t * 52)), feet: leave < 0.05 ? 1 : 0 });
         motes(ctx, t * 2, 78, 74, { n: 10, spread: 50, a: smooth(0.68, 0.75, t) });
       }),
-      airAct('无声扑来', 7500, (ctx, t, S) => {
-        moon(ctx, 36, 26, 14, 0.7);
-        for (let i = 0; i < 40; i++) { const rnd = mulberry32(800 + i); spot(ctx, rnd() * 192, rnd() * 70, 0.7, 0.3 + 0.5 * Math.abs(Math.sin(t * 9 + i))); }
-        const come = easeInCubic(win(t, 0, 0.72)), out = smooth(0.7, 0.96, t);
-        owlFront(ctx, 112 - 16 * come + 140 * out * out, 40 + 20 * come - 80 * out * out, 0.22 + 2.1 * come, { open: 1, flap: 0.14 + 0.52 * Math.sin(t * 30), feet: t > 0.5 ? 1 : 0, turn: -0.2 * out });
+      airAct('无声扑来', 9000, (ctx, t) => {
+        moon(ctx, 34, 24, 13, 0.7);
+        for (let i = 0; i < 40; i++) { const rnd = mulberry32(800 + i); spot(ctx, rnd() * 192, rnd() * 70, 0.7, 0.3 + 0.5 * Math.abs(Math.sin(t * 6 + i))); }
+        // 远处高空滑翔 → 持续下降逼近 → 最低点亮爪 → 从头顶掠过
+        const at = (v) => {
+          const climb = Math.max(0, v - 0.7) / 0.3;
+          return [128 - 32 * smooth(0, 0.75, v) - 22 * Math.sin(Math.PI * clamp(v / 0.75, 0, 1)), 18 + 44 * smooth(0, 0.72, v) - 150 * climb * climb, 0.24 * Math.pow(2.3 / 0.24, v)];
+        };
+        const u = win(t, 0.01, 0.96);
+        if (!live(u)) return;
+        const [x, y, sc] = at(u), dx = at(u + 0.03)[0] - at(u - 0.03)[0];
+        const strike = smooth(0.54, 0.68, u) * (1 - smooth(0.76, 0.86, u));
+        const beating = 1 - smooth(0.02, 0.2, u) * (1 - smooth(0.7, 0.8, u));
+        const flap = lerp(0.12 + 0.05 * Math.sin(t * 9) + 0.42 * beating * Math.sin(t * 34), 0.62, strike);
+        ctx.translate(x, y);
+        ctx.rotate(clamp(dx * 0.035, -0.28, 0.28));
+        owlFront(ctx, 0, 0, sc, { open: 1, flap, feet: 0 });
+        if (strike > 0.02) for (const k of [-6, 6]) {
+          const ly = (16 + 16 * strike) * sc, lx = k * (1 + 0.5 * strike) * sc;
+          stroke(ctx, [[k * 0.7 * sc, 17 * sc], [lx, ly]], 3 * sc, 0.75);
+          for (const d of [-4, 0, 4]) stroke(ctx, [[lx, ly], [lx + d * sc, ly + 5 * sc], [lx + d * 1.2 * sc, ly + 8 * sc]], 1.2 * sc, 1);
+        }
       }),
       airAct('掠月', 9000, (ctx, t, S) => {
         moon(ctx, 96, 52, 40);
@@ -400,16 +607,32 @@
           c.beginPath(); c.moveTo(42, 57); c.quadraticCurveTo(58, 65, 82, 62); c.stroke();
         }, 620, 5);
         const rnd = mulberry32(2222);
-        const form = smooth(0.2, 0.48, t), burst = smooth(0.72, 0.96, t), come = easeOutCubic(win(t, 0, 0.18));
+        const form = smooth(0.14, 0.4, t), come = easeOutCubic(win(t, 0, 0.14));
+        // 成形后先浮游，再腾起、低头、扎进海里
+        const jump = win(t, 0.5, 0.82);
+        const path = (v) => {
+          if (v <= 0) return [112, 46];
+          return [112 - 92 * v, 46 - 118 * v + 230 * v * v];
+        };
+        const j = clamp(jump, 0, 1.25), c = path(j);
+        const d0 = path(Math.max(0.001, j - 0.01)), d1 = path(j + 0.01);
+        const heading = Math.atan2(d1[1] - d0[1], d1[0] - d0[0]);
+        const rot = (heading < 0 ? heading + Math.PI : heading - Math.PI) * smooth(0, 0.18, j);
+        const cr = Math.cos(rot), sr = Math.sin(rot);
+        sea(ctx, t);
         for (let i = 0; i < whaleDots.length; i++) {
           const p = flockPos(i, rnd, t), q = whaleDots[(i * 7) % whaleDots.length];
-          const a = Math.atan2(q[1] - 52, q[0] - 100);
-          let x = lerp(p.x - 190 * (1 - come), q[0] + 8 * Math.sin(t * 5) - 4, form), y = lerp(p.y, q[1] + 1.8 * Math.sin(t * 20 + q[0] * 0.05), form);
-          x += burst * burst * Math.cos(a) * (90 + 80 * (p.s - 0.55));
-          y += burst * burst * Math.sin(a) * (60 + 60 * (p.s - 0.55));
-          if (form * (1 - burst) > 0.6) spot(ctx, x, y, 0.55 + 0.35 * p.s, 0.35 + 0.65 * q[2]);
+          const lx = (q[0] - 108) * 0.66, tail = smooth(-10, 48, lx);
+          const ly = (q[1] - 52) * 0.66 + 4.5 * tail * Math.sin(t * 26 - lx * 0.05);
+          const tx = c[0] + lx * cr - ly * sr, ty = c[1] + lx * sr + ly * cr + 1.6 * Math.sin(t * 11) * (1 - smooth(0, 0.3, j));
+          const x = lerp(p.x - 190 * (1 - come), tx, form), y = lerp(p.y, ty, form);
+          if (y > SEA) continue;
+          if (form > 0.6) spot(ctx, x, y, 0.55 + 0.3 * p.s, 0.4 + 0.6 * q[2]);
           else starling(ctx, x, y, p.s * 0.9, t * 90 + p.ph, 0.75);
         }
+        splash(ctx, 62, win(t, 0.66, 0.84), { power: 1.25, seed: 91, dir: -0.5 });
+        splash(ctx, 70, win(t, 0.73, 0.93), { power: 1.45, seed: 92 });
+        splash(ctx, 46, win(t, 0.76, 0.95), { power: 0.8, seed: 93, dir: -0.4 });
       }),
       airAct('躲避游隼', 9000, (ctx, t, S) => {
         const hunt = route([[-80, 14, 0], [40, 40, 0], [98, 56, 0], [126, 30, 0], [78, 22, 0], [70, 62, 0], [150, 74, 0], [270, 40, 0]]);
@@ -429,53 +652,10 @@
       }),
     ],
 
-    butterfly: [
-      airAct('花丛翩跹', 10500, (ctx, t) => {
-        const heads = [[36, 78, 1.7], [104, 66, 2.6], [162, 80, 1.9]].map(([x, y, s]) => [stem(ctx, x, y, s / 2, t), y, s]);
-        heads.forEach(([x, y, s], i) => blossom(ctx, x, y, s, i + 0.15 * Math.sin(t * 7)));
-        const rest = smooth(0.34, 0.44, t) * (1 - smooth(0.66, 0.74, t));
-        const path = route([[-40, 30, 0], [30, 44, 0], [66, 22, 0], [104, 46, 0], [104, 46, 0], [138, 26, 0], [170, 50, 0], [236, 10, 0]]);
-        const u = win(t, 0, 0.98), p = path(clamp(u, 0, 1));
-        const flut = (1 - rest) * 4.5;
-        butterfly(ctx, lerp(p.x, 104, rest) + Math.sin(t * 47) * flut * 0.5, lerp(p.y, 48, rest) + Math.sin(t * 61) * flut, 1.15, { ang: 0.28 * Math.sin(t * 13) * (1 - rest), flap: 0.5 + 0.5 * Math.cos(t * lerp(100, 34, rest)) });
-        butterfly(ctx, -20 + 240 * win(t, 0.3, 0.92) , 30 + 10 * Math.sin(t * 23) + 3 * Math.sin(t * 61), 0.45, { ang: 0.3, flap: Math.abs(Math.cos(t * 80)), tone: 0.75 });
-      }),
-      airAct('破茧', 12000, (ctx, t) => {
-        branch(ctx, [[-6, 14], [44, 18], [96, 15], [150, 20], [198, 12]], 4);
-        const crack = smooth(0.14, 0.3, t), out = smooth(0.28, 0.44, t), grow = smooth(0.4, 0.66, t), leave = smooth(0.74, 0.97, t);
-        const shake = Math.sin(t * 190) * 1.6 * crack * (1 - out);
-        const half = (k) => {
-          ctx.save();
-          ctx.translate(96 + shake + k * 2, 19);
-          ctx.rotate(-k * 0.34 * out);
-          stroke(ctx, [[0, 0], [0, 6]], 1, 0.7);
-          ctx.fillStyle = gray(0.55);
-          ctx.beginPath(); ctx.moveTo(0, 5); ctx.bezierCurveTo(k * 11, 9, k * 10, 24, 0, 36); ctx.closePath(); ctx.fill();
-          for (let i = 0; i < 4; i++) stroke(ctx, [[0, 13 + i * 5], [k * (7 - i), 11 + i * 5]], 0.8, 0.95);
-          ctx.restore();
-        };
-        half(-1); half(1);
-        if (crack > 0.05 && out < 0.9) stroke(ctx, [[96 + shake, 24], [93 + shake, 31], [98 + shake, 38], [95 + shake, 24 + 30 * crack]], 1, crack);
-        if (out > 0.01) {
-          const x = 96 + 130 * leave * leave + 14 * Math.sin(leave * 9) * leave, y = lerp(34, 60, out) - 62 * leave * leave + 4 * Math.sin(t * 50) * leave;
-          butterfly(ctx, x, y, lerp(0.6, 1.45, out), { grow, flap: leave > 0.02 ? 0.5 + 0.5 * Math.cos(t * 90) : lerp(0.3, 0.62 + 0.38 * Math.cos(t * 30), grow), ang: 0.5 * leave });
-        }
-        motes(ctx, t, 96, 36, { n: 12, spread: 26, a: smooth(0.26, 0.34, t) * (1 - smooth(0.5, 0.6, t)) });
-      }),
-      airAct('蝶群漫天', 10000, (ctx, t) => {
-        const rnd = mulberry32(909);
-        for (let i = 0; i < 26; i++) {
-          const x0 = rnd() * 220 - 30, lag = rnd() * 0.34, sc = 0.24 + rnd() * rnd() * 0.75, ph = rnd() * TAU;
-          const u = win(t, lag, lag + 0.64);
-          if (!live(u)) continue;
-          butterfly(ctx, x0 + 46 * u + 11 * Math.sin(u * 9 + ph), 132 - 165 * u + 6 * Math.sin(u * 27 + ph), sc, { ang: 0.4 * Math.sin(u * 11 + ph), flap: 0.5 + 0.5 * Math.cos(u * 70 + ph), tone: 0.65 + rnd() * 0.3 });
-        }
-      }),
-    ],
   };
 
   const SKY_PACK = {
     id: 'sky', title: '长空',
-    names: { eagle: '雄鹰', crane: '仙鹤', hummingbird: '蜂鸟', owl: '猫头鹰', starling: '椋鸟群', butterfly: '蝴蝶' },
+    names: { eagle: '雄鹰', crane: '仙鹤', hummingbird: '蜂鸟', owl: '猫头鹰', starling: '椋鸟群' },
     acts: SKY_ACTS,
   };

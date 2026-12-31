@@ -33,7 +33,23 @@
     }
     if (core) glow(ctx, x, y, 8 + R * 0.6, 0.6 * Math.max(0, 1 - tau * 4));
   }
-  const heartDir = (u) => { const a = u * TAU, s = Math.sin(a); return [(16 * s * s * s) / 17, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17]; };
+  // “AI” 字形的节点与连线
+  const aiNodes = [], aiLinks = [];
+  (() => {
+    const seg = (x0, y0, x1, y1, n) => {
+      const first = aiNodes.length;
+      for (let i = 0; i <= n; i++) aiNodes.push([lerp(x0, x1, i / n), lerp(y0, y1, i / n)]);
+      for (let i = 0; i < n; i++) aiLinks.push([first + i, first + i + 1, true]);
+    };
+    seg(48, 70, 72, 16, 11); seg(72, 16, 96, 70, 11); seg(59, 50, 85, 50, 5);
+    seg(128, 16, 128, 70, 10); seg(114, 16, 142, 16, 5); seg(114, 70, 142, 70, 5);
+    const rnd = mulberry32(77);
+    for (let i = 0; i < aiNodes.length; i += 2) {
+      const near = aiNodes.map((p, k) => [Math.hypot(p[0] - aiNodes[i][0], p[1] - aiNodes[i][1]), k]).filter(([d]) => d > 9 && d < 34);
+      if (near.length) aiLinks.push([i, near[Math.floor(rnd() * near.length)][1], false]);
+    }
+  })();
+
   const skyline = (ctx) => {
     const rnd = mulberry32(61);
     for (let x = -4; x < 196; ) {
@@ -184,7 +200,8 @@
         continue;
       }
       const u = clamp(gone * 1.15 - order, 0, 1);
-      const fx = px - 210 * u * (o.dir || -1) * (0.55 + lift), fy = py - 80 * u * (lift - 0.25) + 7 * Math.sin(u * 14 + ph);
+      const blow = o.blow || 0;
+      const fx = px - (210 * u + 250 * blow * (0.6 + 0.4 * lift)) * (o.dir || -1) * (0.55 + lift), fy = py - 80 * u * (lift - 0.25) - 70 * blow * (0.5 + lift) + 7 * Math.sin(u * 14 + ph);
       if (i % 2 === 0) seed(ctx, fx, fy, 0.55 + 0.35 * r, 0.8 + 0.4 * Math.sin(u * 9 + ph), 1); else spot(ctx, fx, fy, 0.8, 0.9);
     }
   }
@@ -205,17 +222,42 @@
           burst(ctx, x, y, win(t, a + 0.12, a + 0.54), { R, seed: s, n: 70, fall: 52, trail: 0.42, hold: 0.65 });
         }
       }),
-      airAct('心形与星环', 10000, (ctx, t) => {
+      airAct('智能绽放', 13000, (ctx, t) => {
         skyline(ctx);
+        stars(ctx, t, 20, 9, 0.4, 70);
         const ring = (tilt) => (u) => { const a = u * TAU, x = Math.cos(a), y = Math.sin(a) * 0.34; return [x * Math.cos(tilt) - y * Math.sin(tilt), x * Math.sin(tilt) + y * Math.cos(tilt)]; };
-        rocket(ctx, 96, 42, win(t, 0.02, 0.14));
-        burst(ctx, 96, 42, win(t, 0.14, 0.52), { R: 34, n: 76, dirs: heartDir, fall: 9, hold: 0.7 });
-        rocket(ctx, 48, 34, win(t, 0.34, 0.45)); rocket(ctx, 146, 36, win(t, 0.4, 0.51));
-        burst(ctx, 48, 34, win(t, 0.45, 0.74), { R: 30, n: 56, dirs: ring(0.5), fall: 8 });
-        burst(ctx, 48, 34, win(t, 0.46, 0.75), { R: 14, n: 24, seed: 3, fall: 8 });
-        burst(ctx, 146, 36, win(t, 0.51, 0.8), { R: 30, n: 56, dirs: ring(-0.55), fall: 8 });
-        burst(ctx, 146, 36, win(t, 0.52, 0.81), { R: 14, n: 24, seed: 4, fall: 8 });
-        for (let i = 0; i < 6; i++) burst(ctx, 20 + i * 30, 22 + (i % 3) * 13, win(t, 0.66 + i * 0.025, 0.9 + i * 0.012), { R: 18, n: 40, seed: 30 + i });
+        rocket(ctx, 96, 44, win(t, 0.02, 0.14));
+        glow(ctx, 96, 44, 34, 0.6 * Math.max(0, 1 - win(t, 0.14, 0.24)) * (t > 0.14 ? 1 : 0));
+        // 火星炸开后并不散去，而是飞到各自的位置拼出 AI
+        const open = win(t, 0.14, 0.36), fall = win(t, 0.74, 0.98);
+        if (t > 0.14 && fall < 1) {
+          const rnd = mulberry32(404);
+          const pos = aiNodes.map(([tx, ty], i) => {
+            const v = clamp((open - rnd() * 0.12) / 0.88, 0, 1), back = 1 + 2.2 * Math.pow(v - 1, 3) + 1.2 * Math.pow(v - 1, 2);
+            const drop = Math.max(0, fall - rnd() * 0.3);
+            return [lerp(96, tx, back) + 5 * drop * Math.sin(i * 7), lerp(44, ty, back) + 52 * drop * drop, v, drop];
+          });
+          const fade = 1 - smooth(0.4, 1, fall);
+          // 字母成形后，节点之间连出神经网络般的连线，信号沿线传递
+          const net = smooth(0.38, 0.5, t) * (1 - smooth(0.72, 0.8, t));
+          if (net > 0) aiLinks.forEach(([i, k, stroke1], n) => {
+            const a = pos[i], b = pos[k];
+            stroke(ctx, [a, b], stroke1 ? 1.5 : 0.6, net * (stroke1 ? 0.75 : 0.4));
+            const q = (t * 7 + n * 0.137) % 1;
+            if (n % 3 === 0) spot(ctx, lerp(a[0], b[0], q), lerp(a[1], b[1], q), 1.2, net);
+          });
+          pos.forEach(([x, y, v, drop], i) => {
+            if (v < 1) stroke(ctx, [[lerp(96, x, 0.7), lerp(44, y, 0.7)], [x, y]], 0.8, 0.6 * (1 - v));
+            if (drop > 0) stroke(ctx, [[x, y - 14 * drop], [x, y]], 0.6, 0.5 * fade);
+            const tw = 0.75 + 0.25 * Math.sin(t * 90 + i * 2.4);
+            spot(ctx, x, y, i % 4 === 0 ? 2.1 : 1.35, fade * tw);
+          });
+        }
+        rocket(ctx, 26, 30, win(t, 0.42, 0.52)); rocket(ctx, 168, 34, win(t, 0.48, 0.58));
+        burst(ctx, 26, 30, win(t, 0.52, 0.8), { R: 22, n: 44, dirs: ring(0.5), fall: 8 });
+        burst(ctx, 26, 30, win(t, 0.53, 0.81), { R: 11, n: 20, seed: 3, fall: 8 });
+        burst(ctx, 168, 34, win(t, 0.58, 0.86), { R: 22, n: 44, dirs: ring(-0.55), fall: 8 });
+        burst(ctx, 168, 34, win(t, 0.59, 0.87), { R: 11, n: 20, seed: 4, fall: 8 });
       }),
     ],
 
@@ -324,19 +366,32 @@
         shape(ctx, [[-4, 110], [-4, 90], [24, 76], [48, 92], [84, 72], [118, 94], [150, 80], [196, 98], [196, 110]], 0.6);
         for (const [x, h] of [[14, 22], [30, 15], [168, 26], [184, 18]]) pine(ctx, x, h);
       }),
-      airAct('彗星横天', 11000, (ctx, t) => {
-        stars(ctx, t, 80, 7, 0.7);
-        const u = win(t, 0.02, 0.96);
+      airAct('彗星横天', 14000, (ctx, t) => {
+        stars(ctx, t, 80, 7, 0.6);
+        const u = win(t, 0.01, 0.98);
         if (!live(u)) return;
-        const x = -30 + 270 * u, y = 64 - 40 * Math.sin(Math.PI * u * 0.85);
-        const rnd = mulberry32(45);
-        for (let i = 0; i < 260; i++) {
-          const k = rnd(), spread = (rnd() - 0.5) * (2 + 30 * k), drift = (rnd() + t * 3) % 1;
-          const d = ((k + drift * 0.08) % 1) * 96;
-          spot(ctx, x - d, y + d * 0.26 + spread * (0.3 + k), 0.45 + rnd() * 1.1 * (1 - k), 0.95 * (1 - k));
+        const x = 62 + 112 * u, y = 52 - 24 * Math.sin(Math.PI * u * 0.8);
+        const glowIn = smooth(0, 0.18, u) * (1 - smooth(0.8, 1, u));
+        const len = 70 + 70 * smooth(0, 0.45, u);
+        // 尘埃尾：弯而宽，越远越淡越散
+        const dust = (v) => [x - len * v, y + len * (0.16 * v + 0.3 * v * v)];
+        for (let i = 46; i >= 1; i--) {
+          const v = i / 46, p = dust(v);
+          glow(ctx, p[0], p[1], 2.6 + 15 * v, 0.3 * Math.pow(1 - v, 1.5) * glowIn);
         }
-        for (const [w, a] of [[7, 0.18], [3.4, 0.4], [1.4, 0.8]]) stroke(ctx, [[x, y], [x - 34, y + 7], [x - 70, y + 17]], w, a);
-        glow(ctx, x, y, 14, 0.7); spot(ctx, x, y, 4.2, 1);
+        // 离子尾：细直，沿长度渐隐
+        for (const [dy, w, k] of [[-0.03, 1.5, 1.05], [0.02, 0.8, 0.9], [-0.085, 0.6, 0.72]]) {
+          const ex = x - len * k, ey = y + len * (0.16 + dy) * k;
+          const g = ctx.createLinearGradient(x, y, ex, ey);
+          g.addColorStop(0, white(0.85 * glowIn)); g.addColorStop(0.45, white(0.35 * glowIn)); g.addColorStop(1, white(0));
+          ctx.strokeStyle = g; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ex, ey); ctx.stroke();
+        }
+        const rnd = mulberry32(45);
+        for (let i = 0; i < 170; i++) {
+          const v = (rnd() + t * (0.6 + rnd() * 0.5)) % 1, off = rnd() - 0.5, p = dust(v);
+          spot(ctx, p[0] + (rnd() - 0.5) * 4, p[1] + off * (3 + 22 * v), 0.35 + 0.8 * (1 - v) * rnd(), 0.85 * Math.pow(1 - v, 1.3) * Math.sin(Math.PI * Math.min(1, v * 6 + 0.02) / 2) * glowIn);
+        }
+        glow(ctx, x, y, 17, 0.75 * glowIn); spot(ctx, x, y, 3.6, glowIn);
       }),
     ],
 
@@ -353,16 +408,18 @@
         if (live(u)) seed(ctx, -30 + 254 * u + 10 * Math.sin(u * 11), 76 - 26 * u + 14 * Math.sin(u * 7.5), 3.3, 0.35 * Math.cos(u * 11) + 0.2);
         for (const [a, y, s] of [[0.2, 30, 1.1], [0.34, 90, 0.9]]) { const v = win(t, a, a + 0.6); if (live(v)) seed(ctx, -14 + 220 * v, y + 8 * Math.sin(v * 9), s, 0.4 * Math.sin(v * 8), 0.8); }
       }),
-      airAct('漫天飞絮', 10000, (ctx, t) => {
-        const low = 1 - easeOutCubic(win(t, 0, 0.2)), sink = easeInCubic(win(t, 0.8, 0.98));
-        for (const [x, y, R, s, a] of [[24, 84, 11, 2, 0.3], [160, 80, 14, 3, 0.4], [112, 92, 9, 4, 0.5]]) puff(ctx, x, y + 60 * (low + sink), R, 2 * Math.sin(t * 9 + x), smooth(a, a + 0.4, t), t, { seed: s, dir: 1 });
+      airAct('漫天飞絮', 11000, (ctx, t) => {
+        const low = 1 - easeOutCubic(win(t, 0, 0.2)), blow = easeInCubic(win(t, 0.66, 0.97));
+        // 结尾一阵大风把飞絮斜斜地卷向高处，花梗留在原地
+        for (const [x, y, R, s, a] of [[24, 84, 11, 2, 0.3], [160, 80, 14, 3, 0.4], [112, 92, 9, 4, 0.5]]) puff(ctx, x, y + 60 * low, R, 2 * Math.sin(t * 9 + x) + 8 * blow, smooth(a, a + 0.34, t), t, { seed: s, dir: -1, blow });
         const rnd = mulberry32(46);
         for (let i = 0; i < 46; i++) {
-          const lag = rnd() * 0.42, x0 = rnd() * 210 - 10, s = 0.45 + rnd() * rnd() * 1.1, ph = rnd() * TAU;
-          const v = win(t, lag, lag + 0.55);
+          const lag = rnd() * 0.42, x0 = rnd() * 190 - 40, s = 0.45 + rnd() * rnd() * 1.1, ph = rnd() * TAU;
+          const v = win(t, lag, lag + 0.66);
           if (!live(v)) continue;
-          seed(ctx, x0 - 30 * v + 11 * Math.sin(v * 8 + ph), 120 - 145 * v, s, 0.45 * Math.sin(v * 10 + ph), 0.9);
+          seed(ctx, x0 + 40 * v + 11 * Math.sin(v * 8 + ph) + 230 * blow * (0.5 + 0.3 * s), 120 - 120 * v - 60 * blow, s, 0.45 * Math.sin(v * 10 + ph) + 0.5 * blow, 0.9);
         }
+        wind(ctx, t * 3, 0.55 * blow * (1 - smooth(0.9, 0.98, t)), { n: 11, y0: 16, y1: 88 });
       }),
     ],
 
@@ -375,16 +432,24 @@
         pine(ctx, 34, 40); pine(ctx, 52, 26); pine(ctx, 158, 34);
         for (let i = 0; i < 5; i++) { const v = win(t, 0.12 + i * 0.13, 0.32 + i * 0.13); if (live(v)) crystal(ctx, 74 + i * 18 + 5 * Math.sin(v * 7), -8 + 100 * v, 4 + (i % 2) * 2, v * 3, 1, 0.95); }
       }),
-      airAct('六角冰晶', 10000, (ctx, t) => {
-        const grow = smooth(0.04, 0.54, t), shatter = smooth(0.72, 0.95, t);
+      airAct('六角冰晶', 13000, (ctx, t) => {
+        const R = 42, grow = smooth(0.03, 0.42, t), rot = 1.5 * easeOutCubic(win(t, 0, 0.7));
         snowfall(ctx, t, { n: 46, a: 0.45, speed: 0.8, big: 0.7 });
-        if (shatter < 0.05) crystal(ctx, 96, 52, 44, t * 1.4, grow, 0.98);
-        else {
-          const rnd = mulberry32(48);
-          for (let i = 0; i < 26; i++) {
-            const a = (i / 26) * TAU + rnd(), d = 12 + rnd() * 30 + 100 * shatter * (0.4 + rnd());
-            crystal(ctx, 96 + Math.cos(a) * d, 52 + Math.sin(a) * d * 0.7 + 34 * shatter * shatter, 3 + rnd() * 7 * (1 - shatter * 0.4), a + shatter * 5, 1, 1 - shatter * 0.8);
-          }
+        glow(ctx, 96, 52, 50, 0.26 * smooth(0.36, 0.48, t) * (1 - smooth(0.52, 0.66, t)));
+        // 大冰晶从梢向根慢慢消融，同时小雪花在原位长出来、飘开、落下
+        const melt = smooth(0.52, 0.76, t);
+        if (melt < 1) crystal(ctx, 96, 52, R * (1 - 0.55 * melt), rot, grow, 0.98 * (1 - smooth(0.25, 1, melt)));
+        const rnd = mulberry32(48);
+        for (let i = 0; i < 60; i++) {
+          const arm = i % 6, f = 1 - (Math.floor(i / 6) / 10) * 0.92;
+          const side = (rnd() - 0.5) * R * 0.2, size = 1.8 + rnd() * 3.6, lag = rnd() * 0.04;
+          const born = 0.5 + (1 - f) * 0.2 + lag;
+          const v = win(t, born, born + 0.4);
+          if (v <= 0 || v >= 1) continue;
+          const a = rot + ((arm + 1) / 6) * TAU, r = f * R + 26 * easeOutCubic(v) * (0.4 + rnd());
+          const x = 96 + Math.cos(a) * r - Math.sin(a) * side + 6 * Math.sin(v * 5 + i) * v;
+          const y = 52 + Math.sin(a) * r + Math.cos(a) * side + 30 * v * v;
+          crystal(ctx, x, y, size * (0.4 + 0.6 * smooth(0, 0.35, v)), a + v * (i % 2 ? 1.6 : -1.6), 1, smooth(0, 0.14, v) * (1 - smooth(0.45, 1, v)));
         }
       }),
       airAct('暴风雪', 9000, (ctx, t) => {
