@@ -29,7 +29,7 @@
 
 `web/` 里是用同一套引擎与设置面板构建的独立静态网页，不依赖 DSH，可直接部署：
 
-- 在线演示：<https://potato.chenjiangwen.cv/themes/dot-stage/>
+- 在线演示：<https://dot-stage.chenjiangwen.cv/>（备选：<https://dot-stage.pages.dev/>）
 - 构建：`node web/build.mjs`（可加输出路径，如 `node web/build.mjs dist/index.html`）
 - 产物是单文件 `web/index.html`（CSS / JS / SVG 全部内联），可离线打开。
 - 部署到 Cloudflare Pages：连接本仓库，Framework preset 选 None，构建命令留空，构建输出目录填 `web`；或者直接把 `web/` 目录当静态站点上传 / `wrangler pages deploy web`。
