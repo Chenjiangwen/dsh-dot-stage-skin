@@ -288,9 +288,9 @@
         const front = -60 + 330 * win(t, 0.02, 0.9);
         for (let i = 0; i < 380; i++) {
           const lag = rnd() * rnd() * 150, y = rnd() * 116 - 6, s = 0.35 + rnd() * rnd() * 1.1, ph = rnd() * TAU;
-          const x = front - lag + 12 * Math.sin(t * 15 + ph);
+          const x = front - lag + 12 * Math.sin(t * 15 + ph), alpha = 0.55 + 0.4 * rnd();
           if (x < -12 || x > 204) continue;
-          petal(ctx, x, y + 15 * Math.sin(x * 0.04 + t * 7) + 4 * Math.sin(t * 31 + ph), s, t * 22 + ph, Math.cos(t * 40 + ph), 0.55 + 0.4 * rnd());
+          petal(ctx, x, y + 15 * Math.sin(x * 0.04 + t * 7) + 4 * Math.sin(t * 31 + ph), s, t * 22 + ph, Math.cos(t * 40 + ph), alpha);
         }
       }),
     ],
@@ -442,14 +442,15 @@
         const rnd = mulberry32(48);
         for (let i = 0; i < 60; i++) {
           const arm = i % 6, f = 1 - (Math.floor(i / 6) / 10) * 0.92;
-          const side = (rnd() - 0.5) * R * 0.2, size = 1.8 + rnd() * 3.6, lag = rnd() * 0.04;
-          const born = 0.5 + (1 - f) * 0.2 + lag;
-          const v = win(t, born, born + 0.4);
+          const side = (rnd() - 0.5) * R * 0.2, size = 1.8 + rnd() * 3.6, lag = rnd() * 0.04, drift = rnd();
+          const born = 0.5 + (1 - f) * 0.18 + lag;
+          const v = win(t, born, born + 0.36);
           if (v <= 0 || v >= 1) continue;
-          const a = rot + ((arm + 1) / 6) * TAU, r = f * R + 26 * easeOutCubic(v) * (0.4 + rnd());
+          const a = rot + ((arm + 1) / 6) * TAU, r = f * R + 26 * easeOutCubic(v) * (0.4 + drift);
           const x = 96 + Math.cos(a) * r - Math.sin(a) * side + 6 * Math.sin(v * 5 + i) * v;
           const y = 52 + Math.sin(a) * r + Math.cos(a) * side + 30 * v * v;
-          crystal(ctx, x, y, size * (0.4 + 0.6 * smooth(0, 0.35, v)), a + v * (i % 2 ? 1.6 : -1.6), 1, smooth(0, 0.14, v) * (1 - smooth(0.45, 1, v)));
+          // 小冰晶在生命后段一边淡出、一边缩小，自然收进整幕的淡出
+          crystal(ctx, x, y, size * (0.4 + 0.6 * smooth(0, 0.35, v)) * (1 - 0.5 * smooth(0.4, 1, v)), a + v * (i % 2 ? 1.6 : -1.6), 1, smooth(0, 0.14, v) * (1 - smooth(0.4, 1, v)));
         }
       }),
       airAct('暴风雪', 9000, (ctx, t) => {

@@ -281,11 +281,36 @@
     spot(ctx, x, y, 1.9 * s, 0.25 * a);
     spot(ctx, x, y, 0.9 * s, a);
   }
-  function stem(ctx, x, y, s, t) {
-    const sway = Math.sin(t * 9 + x) * 2;
-    stroke(ctx, [[x - 3, 110], [x - 1 + sway * 0.4, (110 + y) / 2], [x + sway, y]], 1.6 * s, 0.6);
-    shape(ctx, [[x - 2, 88], [x - 16, 80], [x - 12, 90]], 0.5);
-    shape(ctx, [[x - 1, 78], [x + 13, 68], [x + 11, 80]], 0.55);
+  // 一片从茎上长出的尖叶：dir=-1 向左 / +1 向右，ang 是上扬角
+  function leaf(ctx, x, y, len, w, dir, ang, a = 0.55) {
+    const dx = dir * Math.cos(ang), dy = -Math.sin(ang);
+    const tx = x + dx * len, ty = y + dy * len;
+    const cx = x + dx * len * 0.48, cy = y + dy * len * 0.48;
+    ctx.fillStyle = white(a);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(cx - dy * w, cy + dx * w, tx, ty);
+    ctx.quadraticCurveTo(cx + dy * w, cy - dx * w, x, y);
+    ctx.closePath();
+    ctx.fill();
+    stroke(ctx, [[x, y], [x + dx * len * 0.86, y + dy * len * 0.86]], Math.max(0.5, 0.32 * w), a * 0.5);
+  }
+  // 茎从底部 110 长到花托 y；两片叶子从茎的下半段长出、随茎一起摆，花托附近留空
+  // gap: 第一片叶子离花托的距离（默认按小花冠估算；大花冠由调用方传入）
+  function stem(ctx, x, y, s, t, gap = 15.3 * s + 1) {
+    const sway = Math.sin(t * 9 + x) * 2 * Math.min(1, s);
+    const p0 = [x - 3, 110], p1 = [x - 1 + sway * 0.4, (110 + y) / 2], p2 = [x + sway, y];
+    stroke(ctx, [p0, p1, p2], 1.6 * s, 0.6);
+    const onStem = (ly) => {
+      const u = clamp((110 - ly) / (110 - y), 0, 1), v = 1 - u;
+      return [v * v * p0[0] + 2 * u * v * p1[0] + u * u * p2[0], ly];
+    };
+    for (const [i, dir] of [[0, -1], [1, 1]]) {
+      const ly = y + gap + i * 8.5 * s;
+      if (ly > 108) continue;
+      const [lx, ly2] = onStem(ly);
+      leaf(ctx, lx, ly2, 13 * s, 3.4 * s, dir, 0.35 + 0.08 * Math.sin(t * 9 + x + i * 1.7), i ? 0.55 : 0.5);
+    }
     return x + sway;
   }
   const moon = (ctx, x, y, r, a = 1) => {
@@ -497,7 +522,7 @@
 
     hummingbird: [
       airAct('花间悬停', 8500, (ctx, t, S) => {
-        const fx = stem(ctx, 138, 52, 1.2, t);
+        const fx = stem(ctx, 138, 52, 1.2, t, 30);
         for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; ctx.fillStyle = white(0.62); ctx.beginPath(); ctx.ellipse(fx + Math.cos(a) * 11, 52 + Math.sin(a) * 11, 11, 6, a, 0, TAU); ctx.fill(); }
         spot(ctx, fx, 52, 6, 0.95); spot(ctx, fx, 52, 2.6, 0.2);
         const path = route([[-40, 20, 0], [50, 30, 20], [84, 52, 0], [97, 52, 0], [97, 52, 0], [80, 40, 10], [104, 22, 20], [230, -10, 0]]);
@@ -517,7 +542,7 @@
         hummer(S, pose({ x: p[0], y: p[1] + Math.sin(t * 80), yaw: right ? 0.2 : Math.PI - 0.2, pitch: -0.25, roll: right ? -0.35 : 0.35, scale: 1.4 }), t * 240);
       }),
       airAct('双雀追逐', 8000, (ctx, t, S) => {
-        for (const [x, y, s] of [[30, 74, 0.9], [160, 82, 1.1], [112, 94, 0.8]]) { const fx = stem(ctx, x, y, s, t); blossom(ctx, fx, y, 1.8 * s, t * 0.6); }
+        for (const [x, y, s] of [[30, 66, 0.9], [160, 72, 1.1], [112, 84, 0.8]]) { const fx = stem(ctx, x, y, s, t); blossom(ctx, fx, y, 1.8 * s, t * 0.6); }
         for (const [lag, sc, seed] of [[0, 1.15, 0], [0.09, 0.95, 2]]) {
           const path = (v) => ({ x: -34 + 262 * v + 24 * Math.sin(v * 17 + 1), y: 46 + 24 * Math.sin(v * 12.5), z: 40 * Math.sin(v * 17) });
           fly(S, path, win(t, lag, lag + 0.88), (S2, P) => hummer(S2, P, t * 250 + seed), { scale: sc, roll: -0.35 });
