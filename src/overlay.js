@@ -4,7 +4,7 @@
 const DS_STORAGE = 'dot-stage-skin:v1';
 const DS_FPS = 24;
 const DS_DEFAULTS = {
-  paper: 'white', ink: '#234a6b', scene: 'ocean', creature: 'whale', act: 'random', effect: 'auto', dir: 'random',
+  paper: 'white', ink: '#234a6b', scene: 'ocean', creature: 'random', act: 'random', effect: 'auto', dir: 'random',
   speed: 1, opacity: 26, density: 1, size: 1, gamma: 1, angle: 45, zoom: 1, zoomFree: true, animalScale: 1, offset: 0,
   auto: true, intervalMin: 14, intervalMax: 28, water: true, bubbles: true, trail: false,
 };

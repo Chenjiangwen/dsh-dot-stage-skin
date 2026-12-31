@@ -13,7 +13,7 @@ function loadWith(stored) {
   const ctx = {
     GRID: { width: 192, height: 108 }, SEA: 94,
     PAPERS: { white: { defaultInk: '#234a6b' }, black: { defaultInk: '#e6c88f' } },
-    PACK: { acts: {} },
+    PACK: { acts: { whale: [] } },
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
   };
   vm.runInNewContext(source + '\n;globalThis.loadParams = dsLoadParams;', ctx);
@@ -67,4 +67,11 @@ test('legacy saved zoom below 1x is reset to full-width 1.00x; new saved sizes a
   assert.equal(legacy.zoomFree, true);
   const current = loadWith({ 'dot-stage-skin:v1': JSON.stringify({ zoom: 0.3, zoomFree: true }) });
   assert.equal(current.zoom, 0.3);
+});
+
+
+test('default role is random, and only an explicit saved role pins the creature', () => {
+  assert.equal(loadWith({}).creature, 'random');
+  assert.equal(loadWith({ 'dot-stage-skin:v1': JSON.stringify({ creature: 'whale' }) }).creature, 'whale');
+  assert.equal(loadWith({ 'dot-stage-skin:v1': JSON.stringify({ creature: 'no-such-creature' }) }).creature, 'random');
 });

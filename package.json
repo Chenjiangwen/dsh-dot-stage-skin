@@ -1,27 +1,63 @@
 {
-  "name": "@local/dsh-dot-stage-skin",
-  "version": "0.1.0",
-  "private": true,
-  "description": "全窗口点阵纸墨海洋皮肤 for DeepSeek Harness",
+  "name": "dsh-dot-stage-skin",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness 全窗口点阵纸墨皮肤插件：海洋、长空、天象三种主题与场景转场",
+  "license": "MIT",
+  "author": {
+    "name": "Chenjiangwen",
+    "url": "https://github.com/Chenjiangwen"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Chenjiangwen/dsh-dot-stage-skin.git"
+  },
+  "homepage": "https://github.com/Chenjiangwen/dsh-dot-stage-skin#readme",
+  "bugs": {
+    "url": "https://github.com/Chenjiangwen/dsh-dot-stage-skin/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "theme",
+    "skin",
+    "dot-matrix"
+  ],
   "type": "module",
   "exports": {
     ".": "./index.js",
     "./client": "./lib/client.js",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "cordis.patch.yml", "lib", "assets", "icon.svg", "README.md"],
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "lib",
+    "assets",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node src/build.mjs",
     "check": "node --check lib/client.js",
     "test": "node --test test/*.test.mjs"
   },
   "dsh": {
-    "engines": { "dsh": ">=0.3.0-rc.5" },
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "engines": {
+      "dsh": ">=0.3.0-rc.5"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-theme"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-theme"
+      ]
     }
   }
 }

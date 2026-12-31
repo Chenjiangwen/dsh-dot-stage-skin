@@ -42,7 +42,7 @@ const engineSource = [
   read('src/overlay.js'),
 ].join('\n');
 const engine = engineSource;
-const id = '@local/dsh-dot-stage-skin';
+const id = 'dsh-dot-stage-skin';
 const tail = `
   const React = require('react');
   return {

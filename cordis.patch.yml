@@ -1,3 +1,3 @@
 - insert:
     - id: dot-stage-skin
-      name: '@local/dsh-dot-stage-skin'
+      name: 'dsh-dot-stage-skin'
