@@ -792,7 +792,7 @@
     ],
   };
 
-  const PACK = {
+  const OCEAN_PACK = {
     id: 'ocean',
     title: '点阵海洋',
     subtitle: '点击空白处 · 它们会从点阵里游出',
